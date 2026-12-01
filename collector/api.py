@@ -104,7 +104,13 @@ class Client:
             text, _ = self.get("/api/infra/v1/detail_hosts", params=params)
             try:
                 data = json.loads(text)
-                rows = data["results"]
+                if not isinstance(data, dict) or "error" in data or "errors" in data:
+                    raise ValueError
+                # Infoblox can omit the repeated results field on an empty page.
+                # Accept only the empty list envelope, not arbitrary/error objects.
+                if "results" not in data and set(data) - {"page"}:
+                    raise ValueError
+                rows = data.get("results", [])
                 if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
                     raise ValueError
                 page = data.get("page")

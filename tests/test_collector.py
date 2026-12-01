@@ -162,6 +162,32 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(len(Client(cfg(), "x", opener=op).hosts()), 2)
         self.assertIn("_offset=1", op.requests[1].full_url)
 
+    def test_inventory_44_hosts_then_omitted_results(self):
+        hosts = [{**HOSTS[0], "ophid": f"host-{i}"} for i in range(44)]
+        op = Opener(Response(json.dumps({"results": hosts})), Response('{}'))
+        self.assertEqual(Client(cfg(), "x", opener=op).hosts(), hosts)
+        self.assertEqual(len(op.requests), 2)
+        self.assertIn("_offset=44", op.requests[1].full_url)
+
+    def test_empty_inventory_with_omitted_results(self):
+        for empty in ({}, {"page": None}, {"page": {}}, {"page": {"offset": None}}):
+            with self.subTest(empty=empty):
+                op = Opener(Response(json.dumps(empty)))
+                self.assertEqual(Client(cfg(), "x", opener=op).hosts(), [])
+                self.assertEqual(len(op.requests), 1)
+
+    def test_bad_inventory_envelopes_never_return_partial_hosts(self):
+        for bad in ([], None, {"result": []}, {"error": "private detail"},
+                    {"errors": []}, {"results": [], "error": "private detail"},
+                    {"results": None}, {"results": {}}, {"results": [None]},
+                    {"page": "private detail"}):
+            with self.subTest(bad=bad):
+                op = Opener(Response(json.dumps({"results": [HOSTS[0]]})),
+                            Response(json.dumps(bad)))
+                with self.assertRaisesRegex(CollectorError, "Unexpected Infoblox host-list") as caught:
+                    Client(cfg(), "x", opener=op).hosts()
+                self.assertNotIn("private detail", str(caught.exception))
+
     def test_repeated_page_refuses_partial_inventory(self):
         op = Opener(Response(json.dumps({"results": [HOSTS[0]]})), Response(json.dumps({"results": [HOSTS[0]]})))
         with self.assertRaises(CollectorError):

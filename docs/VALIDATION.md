@@ -1,5 +1,20 @@
 # Initial validation record
 
+## Version 0.1.1 pagination correction
+
+The first EU tenant diagnostic on ARM64 returned 44 dictionary rows in `results`,
+without page metadata, followed by a JSON object with neither `results` nor page
+metadata. Version 0.1.0 rejected that final response. Version 0.1.1 accepts an
+empty inventory envelope with omitted `results`; malformed and error envelopes
+still reject the collection rather than exporting partial inventory.
+
+All 46 local unit tests pass, including the 44-host pagination regression,
+empty first-page variants, and malformed/error responses after a valid page.
+This verifies the reported response structure with synthetic data. Live setup,
+metric discovery and Kentik delivery still require a tenant-side retry.
+
+## Initial version 0.1.0 checks
+
 Date: 2026-12-01. Version: 0.1.0.
 
 Completed locally on Windows with Python 3.13:
