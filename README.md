@@ -162,6 +162,123 @@ The container never requires interactive input after configuration.
 
 See [docs/METRICS.md](docs/METRICS.md) for field definitions and alert suggestions.
 
+## Metric catalogue by category
+
+The following **34 measurements** were observed in a live deployment on
+2026-12-01: **30 source measurements and 4 collector-generated measurements**.
+This is an observed catalogue, not a fixed vendor-wide list or a guarantee that
+every host exposes every metric. Source availability depends on the tenant,
+deployed services, permissions, OPHID selection and metric filters. The collector
+discovers source metrics dynamically, so additional measurements may appear.
+
+All source measurements below use the numeric field **`value`** and retain the
+source's units and counter/gauge semantics.
+
+### DNS — 6 measurements
+
+```text
+infoblox_source_onprem_named_qps
+infoblox_source_onprem_named_success_queries_total
+infoblox_source_onprem_named_failure_queries_total
+infoblox_source_onprem_named_recursion_queries_total
+infoblox_source_ddi_dns_ddns_updates_total
+infoblox_source_onprem_coredns_health
+```
+
+These cover DNS queries per second, cumulative successful/failed/recursive
+queries, DDNS updates and CoreDNS health. QPS is already a rate; cumulative
+counters require an elapsed-time rate calculation when charting activity per second.
+
+### DHCPv4 — 6 measurements
+
+```text
+infoblox_source_onprem_kea_pkt4_discover_received
+infoblox_source_onprem_kea_pkt4_offer_sent
+infoblox_source_onprem_kea_pkt4_request_received
+infoblox_source_onprem_kea_pkt4_ack_sent
+infoblox_source_onprem_kea_pkt4_received
+infoblox_source_onprem_kea_pkt4_sent
+```
+
+These are packet counters. The ACK counter also supplies the derived DHCPv4
+LPS estimate below, including renewals.
+
+### Host resources and status — 12 measurements
+
+```text
+infoblox_source_onprem_host_cpu_percentage
+infoblox_source_onprem_host_cpu_percentage_combined
+infoblox_source_onprem_host_memory_usage_total
+infoblox_source_onprem_host_memory_usage_used
+infoblox_source_onprem_host_info
+infoblox_source_onprem_host_composite_status
+infoblox_source_onprem_host_infra_status
+infoblox_source_onprem_host_infra_individual_status
+infoblox_source_onprem_host_infra_last_error_timestamp
+infoblox_source_onprem_host_last_degraded_timestamp
+infoblox_source_onprem_host_last_disconnected_timestamp
+infoblox_source_onprem_host_service_status
+```
+
+These cover CPU, memory, host information, reported infrastructure/service states
+and timestamps of reported errors, degradation or disconnection. Source status
+encodings are preserved; the normalized state fields below provide explicit names.
+
+### Time synchronization — 3 measurements
+
+```text
+infoblox_source_onprem_ntp_offset_milliseconds
+infoblox_source_onprem_ntp_reach_octal
+infoblox_source_onprem_ntp_stratum
+```
+
+These expose NTP offset, reachability and stratum.
+
+### Configuration and container information — 3 measurements
+
+```text
+infoblox_source_configgenerator_host_maintenance_window
+infoblox_source_configgenerator_rollout_timestamp
+infoblox_source_hostapp_container_info
+```
+
+These expose maintenance-window, configuration-rollout and container information.
+
+### Collector-generated measurements — 4 measurements
+
+| Measurement | All supported fields |
+| --- | --- |
+| `infoblox_dhcp_lps` | `leases_per_second` |
+| `infoblox_host_status` | `state_online`, `state_degraded`, `state_error`, `state_offline`, `state_pending`, `state_awaiting_approval`, `state_unknown`, `disconnected`, `maintenance` |
+| `infoblox_service_status` | `state_started`, `state_starting`, `state_stopping`, `state_stopped`, `state_error`, `state_unknown` |
+| `infoblox_collector` | `inventory_ok`, `metrics_ok`, `rates_ok`, `success`, `hosts_selected`, `hosts_missing`, `samples_received`, `samples_selected`, `samples_unattributed`, `samples_filtered`, `samples_nonfinite`, `duration_seconds` |
+
+Normalized state fields use **1 or 0**. Host state is last-known;
+`disconnected` and `maintenance` are emitted only when supplied by inventory.
+Collector fields describe read/rate-processing success, selected/missing hosts,
+per-poll sample counts and collection duration in seconds.
+
+DHCP LPS uses `(ACK_now - ACK_previous) / elapsed_seconds`. It includes renewals
+and other ACK responses, including retransmissions; it is not a count of unique
+new leases. Use **`leases_per_second`**, Average aggregation and Transformation
+**None** in Kentik. The old `value` field may contain inflated historical rates
+from version 0.1.2 and must not be used for this widget.
+
+Every measurement includes `collector_id`; host-scoped measurements include
+`ophid`. Source labels are preserved with an `ib_` prefix, such as `ib_host`.
+Normalized service status also includes `service_id` and `service_type`.
+
+To list the source measurements currently returned for your configured OPHIDs
+and filters, run this from your Compose directory while the collector is running:
+
+```sh
+docker compose exec collector python -m collector catalog
+```
+
+`catalog` lists source measurements and tag keys; it does not include the four
+collector-generated measurements above. Threat-category counts, blocked-query
+reports and security-event aggregates are **not currently collected**.
+
 ## Diagnostics
 
 ```text
