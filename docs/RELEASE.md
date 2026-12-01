@@ -1,6 +1,10 @@
 Prebuilt Linux container for AMD64 and ARM64, including Python and Telegraf.
 
-Version 0.1.3 fixes scientific-notation OpenMetrics timestamps that could inflate
+Version 0.1.4 limits the interactive Infoblox region selection to `us` and `eu`.
+The custom-origin option and URL prompt have been removed. Existing US/EU
+configurations retain their selected region when setup is rerun.
+
+This release also includes the 0.1.3 fix for scientific-notation OpenMetrics timestamps that could inflate
 DHCP LPS by one billion in 0.1.2. The corrected `infoblox_dhcp_lps` measurement
 uses the new `leases_per_second` field (ACKs/second), excluding bad historical
 `value` samples from new dashboards. Old rate baselines are discarded automatically.

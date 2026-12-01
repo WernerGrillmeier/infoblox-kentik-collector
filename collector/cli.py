@@ -54,11 +54,11 @@ def setup(directory):
         cfg, old_secrets = load(directory)
     print("Infoblox -> Kentik setup (tokens are hidden; Ctrl+C cancels)")
     print("Requires Infoblox Customer Metrics permission and read access to Infrastructure hosts.")
-    current_region = next((r for r, u in INFOBLOX_REGIONS.items() if u == cfg["infoblox_url"]), "custom")
-    region = prompt("Infoblox region: us, eu, custom", current_region).lower()
-    if region not in (*INFOBLOX_REGIONS, "custom"):
-        raise CollectorError("Choose us, eu or custom.")
-    cfg["infoblox_url"] = prompt("Infoblox HTTPS origin", cfg["infoblox_url"]) if region == "custom" else INFOBLOX_REGIONS[region]
+    current_region = next((r for r, u in INFOBLOX_REGIONS.items() if u == cfg["infoblox_url"]), None)
+    region = prompt("Infoblox region: us, eu", current_region).lower()
+    if region not in INFOBLOX_REGIONS:
+        raise CollectorError("Choose us or eu.")
+    cfg["infoblox_url"] = INFOBLOX_REGIONS[region]
     cfg["kentik_region"] = prompt("Kentik region: us, eu", cfg["kentik_region"]).lower()
     secrets = {
         "infoblox_token": secret_prompt("Infoblox API token", old_secrets.get("infoblox_token")),
