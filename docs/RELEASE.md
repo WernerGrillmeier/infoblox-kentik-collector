@@ -1,13 +1,17 @@
 Prebuilt Linux container for AMD64 and ARM64, including Python and Telegraf.
 
-Version 0.1.2 adds `infoblox_dhcp_lps` (`value`, ACKs/second), a DHCPv4 lease-rate
-estimate including renewals. It uses the change in `onprem_kea_pkt4_ack_sent`
-divided by elapsed seconds, separately for every source series and selected host.
-Raw ACK counters remain available. No configuration change or setup rerun is needed.
+Version 0.1.3 fixes scientific-notation OpenMetrics timestamps that could inflate
+DHCP LPS by one billion in 0.1.2. The corrected `infoblox_dhcp_lps` measurement
+uses the new `leases_per_second` field (ACKs/second), excluding bad historical
+`value` samples from new dashboards. Old rate baselines are discarded automatically.
+
+The rate uses the change in `onprem_kea_pkt4_ack_sent` divided by elapsed seconds,
+separately for every source series and selected host. Raw ACK counters remain
+available. No configuration change or setup rerun is needed.
 
 Allow two successful polling cycles after startup. Counter resets and long gaps
 warm up a new baseline instead of emitting misleading rates. In Kentik select
-the new measurement, `value`, group by `ib_host`, Average aggregation and
+the measurement `infoblox_dhcp_lps`, field `leases_per_second`, group by `ib_host`, Average aggregation and
 Transformation None. Do not apply a second rate/counter transformation.
 
 The rate is an ACK-based proxy, not a count of unique new leases. It includes

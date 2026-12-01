@@ -5,7 +5,7 @@ import math
 import re
 import time
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from prometheus_client.openmetrics.parser import text_string_to_metric_families as openmetrics_parser
 from prometheus_client.parser import text_string_to_metric_families as prometheus_parser
@@ -46,8 +46,36 @@ class Point:
         return escape(self.measurement) + tags + " " + ",".join(fields) + " " + str(self.timestamp_ns)
 
 
+def normalize_openmetrics_timestamps(text):
+    # prometheus-client 0.26.0 truncates fractional text to nine characters
+    # before checking for an exponent: 1.796134839e+09 becomes Timestamp(1,
+    # 796134839). Expand only the sample timestamp, not values/quoted labels.
+    pattern = re.compile(
+        r'^((?!#)(?:[^"\s]|"(?:\\.|[^"\\])*")+[ \t]+\S+[ \t]+)'
+        r'([+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+)(?=[ \t]*(?:#|\r?$))',
+        re.MULTILINE,
+    )
+
+    def expand(match):
+        raw = match.group(2)
+        try:
+            if len(raw) > 128:
+                raise ValueError
+            value = Decimal(raw)
+            if not Decimal('0.000000001') <= value <= Decimal('9223372036.854775807'):
+                raise ValueError
+            return match.group(1) + format(value, 'f')
+        except (ValueError, InvalidOperation):
+            raise CollectorError("Unsupported OpenMetrics timestamp.") from None
+
+    return pattern.sub(expand, text)
+
+
 def parse_metrics(text, content_type, limit):
-    parser = openmetrics_parser if "openmetrics" in content_type or text.rstrip().endswith("# EOF") else prometheus_parser
+    is_openmetrics = "openmetrics" in content_type or text.rstrip().endswith("# EOF")
+    parser = openmetrics_parser if is_openmetrics else prometheus_parser
+    if is_openmetrics:
+        text = normalize_openmetrics_timestamps(text)
     samples = []
     try:
         for family in parser(text):

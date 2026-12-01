@@ -7,7 +7,7 @@ without an explicit monitoring query.
 | Measurement | Fields | Meaning |
 | --- | --- | --- |
 | `infoblox_source_<source_sample_name>` | `value` (float) | Original sample, preserving units and counter/gauge semantics from Infoblox. All nonempty original labels become `ib_<label>` tags. |
-| `infoblox_dhcp_lps` | `value` (float, ACKs/second) | DHCPv4 LPS estimate including renewals, derived from `onprem_kea_pkt4_ack_sent`. Preserves the counter's tags. This is a rate gauge, not a cumulative counter or a count of unique new leases. |
+| `infoblox_dhcp_lps` | `leases_per_second` (float, ACKs/second) | DHCPv4 LPS estimate including renewals, derived from `onprem_kea_pkt4_ack_sent`. Preserves the counter's tags. This is a rate gauge, not a cumulative counter or a count of unique new leases. |
 | `infoblox_host_status` | `state_online`, `state_degraded`, `state_error`, `state_offline`, `state_pending`, `state_awaiting_approval`, `state_unknown` | One-hot **last-known** composite state. |
 | `infoblox_host_status` | `disconnected` (when supplied) | 1 when Infoblox reports a disconnection timestamp, otherwise 0. Can coexist with last-known online state. |
 | `infoblox_host_status` | `maintenance` (when supplied) | 1 for enabled, 0 for disabled. |
@@ -35,7 +35,12 @@ Use the `catalog` command for actual source measurement names. This project
 deliberately does not label synthetic test names as vendor-supported metrics.
 It also does not install Kentik dashboards or alert policies automatically.
 
-## DHCP LPS including renewals (0.1.2)
+## DHCP LPS including renewals (0.1.3)
+
+Version 0.1.3 corrects scientific-notation OpenMetrics timestamps before parsing.
+Version 0.1.2 could misread these timestamps and inflate rates by one billion.
+Use the new `leases_per_second` field; the old `value` field may contain invalid
+historical rates. Old version-1 rate baselines are discarded automatically.
 
 The collector computes `(ACK_now - ACK_previous) / elapsed_seconds` for each
 fully labeled source series, after applying the configured OPHID and source
@@ -56,7 +61,7 @@ State lives in `/tmp/collector/dhcp-rates.json` (tmpfs); container restarts requ
 two fresh samples. No credentials are stored in that file. `check` does not
 consume the rate baseline; manually invoking `collect` does.
 
-In Kentik Metrics Explorer choose measurement `infoblox_dhcp_lps`, metric `value`,
+In Kentik Metrics Explorer choose measurement `infoblox_dhcp_lps`, metric `leases_per_second`,
 group by `ib_host` (or `ophid`), Line visualization, Average aggregation and
 Transformation **None**. The measurement is already per second: do not apply
 Counter or Rate again. Title: `DHCPv4 LPS by host (ACKs, including renewals)`.

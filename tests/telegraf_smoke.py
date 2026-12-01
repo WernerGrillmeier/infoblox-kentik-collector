@@ -63,7 +63,7 @@ def main():
             assert "infoblox_escape_test" in body
             assert 'value=1.25' in body
             assert secrets["kentik_token"] not in body
-            assert "infoblox_dhcp_lps" in body and "value=2.5" in body
+            assert "infoblox_dhcp_lps" in body and "leases_per_second=0.06666666666666667" in body
             assert len([line for line in body.splitlines() if line]) == 8
             print("PASS: real Telegraf parsed 8 fixture points including DHCP LPS, preserved host selection and sent the Kentik headers over HTTP.")
     finally:

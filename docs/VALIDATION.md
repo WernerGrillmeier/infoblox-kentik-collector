@@ -1,5 +1,16 @@
 # Initial validation record
 
+## Version 0.1.3 timestamp correction
+
+All 60 local unit tests pass. The reported scientific timestamp
+`1.796134839e+09` reproduces the pinned parser's incorrect 1796134839-nanosecond
+result. Normalization now preserves 1796134839000000000 nanoseconds, including
+fractional precision, quoted labels and sample exemplars. Regression coverage
+checks bounded exponents, old-state invalidation and a two-ACK increase over
+30 seconds producing 0.06666666666666667 ACK/s in `leases_per_second`.
+The real Telegraf container fixture uses the same scientific-timestamp path.
+CI results and live tenant verification remain separate from local unit tests.
+
 ## Version 0.1.2 DHCP ACK rate
 
 All 55 local unit tests pass. New coverage checks the elapsed-time rate, zero

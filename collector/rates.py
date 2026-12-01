@@ -12,6 +12,8 @@ from .metrics import Point
 
 ACK = "infoblox_source_onprem_kea_pkt4_ack_sent"
 LPS = "infoblox_dhcp_lps"
+LPS_FIELD = "leases_per_second"
+STATE_VERSION = 2
 
 
 @contextmanager
@@ -60,7 +62,7 @@ def derive(points, previous, max_gap_ns):
             if elapsed <= max_gap_ns and delta >= 0:
                 rate = delta * 1_000_000_000 / elapsed
                 if math.isfinite(rate):
-                    rates.append(Point(LPS, dict(point.tags), {"value": rate}, point.timestamp_ns))
+                    rates.append(Point(LPS, dict(point.tags), {LPS_FIELD: rate}, point.timestamp_ns))
         current[identity] = {"value": value, "timestamp_ns": point.timestamp_ns}
     return rates, current
 
@@ -72,7 +74,7 @@ def read_baselines(path, scope):
         if path.stat().st_size > 8 * 1024 * 1024:
             raise ValueError
         state = json.loads(path.read_text(encoding="utf-8"))
-        if state["version"] != 1 or state["scope"] != scope:
+        if state["version"] != STATE_VERSION or state["scope"] != scope:
             return {}
         series = state["series"]
         if not isinstance(series, dict):
@@ -101,7 +103,7 @@ def dhcp_rates(points, cfg, work_dir):
             path = directory / "dhcp-rates.json"
             previous = read_baselines(path, scope)
             rates, current = derive(points, previous, cfg["interval_seconds"] * 3 * 1_000_000_000)
-            atomic_json(path, {"version": 1, "scope": scope, "series": current})
+            atomic_json(path, {"version": STATE_VERSION, "scope": scope, "series": current})
         return rates
     except OSError:
         raise CollectorError("Cannot update DHCP rate state; check runtime directory access or overlapping polls.") from None

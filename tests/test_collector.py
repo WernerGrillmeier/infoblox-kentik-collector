@@ -243,6 +243,26 @@ class MetricTests(unittest.TestCase):
         point = convert(parse_metrics(text, "application/openmetrics-text", 20), cfg())[0][0]
         self.assertEqual(point.timestamp_ns, 1767225600123456789)
 
+    def test_openmetrics_scientific_timestamp_variants_preserve_nanoseconds(self):
+        for timestamp in ["1.796134839123456789e+09", "1.796134839123456789E9", "1796134839123456789e-9"]:
+            with self.subTest(timestamp=timestamp):
+                raw = f'm{{ophid="a",note="space 1.796134839e+09 and \\\"quote\\\""}} 1e2 {timestamp}\n# EOF\n'
+                point = convert(parse_metrics(raw, "application/openmetrics-text", 20), cfg())[0][0]
+                self.assertEqual(point.timestamp_ns, 1796134839123456789)
+                self.assertEqual(point.fields["value"], 100)
+                self.assertEqual(point.tags["ib_note"], 'space 1.796134839e+09 and "quote"')
+
+    def test_openmetrics_scientific_timestamps_with_exemplars(self):
+        raw = ('# TYPE m counter\nm_total{ophid="a"} 3 1.796134839e+09 '
+               '# {trace_id="abc"} 2 1796134838\n# EOF\n')
+        point = convert(parse_metrics(raw, "application/openmetrics-text", 20), cfg())[0][0]
+        self.assertEqual(point.timestamp_ns, 1796134839000000000)
+
+    def test_openmetrics_extreme_timestamp_exponents_are_bounded(self):
+        for timestamp in ["1.796134839e+999999", "1.796134839e-999999"]:
+            with self.subTest(timestamp=timestamp), self.assertRaises(CollectorError):
+                parse_metrics(f'm{{ophid="a"}} 1 {timestamp}\n# EOF\n', "application/openmetrics-text", 20)
+
     def test_nonfinite_values_omitted(self):
         points, stats = convert([Sample("m", {"ophid": "a"}, n) for n in [math.nan, math.inf, -math.inf]], cfg())
         self.assertFalse(points)
