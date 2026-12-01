@@ -34,6 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      - run: docker compose -f compose.yaml -f compose.build.yaml config --quiet
       - run: docker build -t collector-smoke .
       - run: docker run --rm collector-smoke --version
       - name: Real Telegraf exec to HTTP smoke test
@@ -53,7 +54,7 @@ jobs:
     needs: [test, container]
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@v4
@@ -70,4 +71,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish multi-platform image
-        run: docker buildx build --platform linux/amd64,linux/arm64 --tag "$IMAGE" --push .
+        run: >-
+          docker buildx build --platform linux/amd64,linux/arm64
+          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --tag "$IMAGE" --push .
+      - name: Publish installation file and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sed -i "s|image: ghcr.io/.*|image: $IMAGE|" compose.yaml
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" compose.yaml --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag --title "$GITHUB_REF_NAME" --notes-file docs/RELEASE.md
+          fi

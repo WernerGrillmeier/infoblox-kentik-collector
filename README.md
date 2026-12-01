@@ -45,11 +45,23 @@ samples without an attributable OPHID are omitted in both selection modes.
 
 ## Quick start
 
-Download or clone this repository, then open a terminal in its root. The same
-commands work in PowerShell, CMD, macOS Terminal and Linux shells:
+The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.0`
+for Linux AMD64 and ARM64. No Git, Python installation, registry login or local
+build is needed.
+
+Download [compose.yaml from release v0.1.0](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.0/compose.yaml)
+into an empty directory and open a terminal there. On a Linux VM:
+
+```sh
+mkdir infoblox-kentik
+cd infoblox-kentik
+curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.0/compose.yaml
+```
+
+Then run these commands (also supported in PowerShell and CMD):
 
 ```text
-docker compose build
+docker compose --profile tools pull
 docker compose run --rm setup
 docker compose run --rm collector check
 docker compose up -d collector
@@ -190,7 +202,7 @@ published Metrics Endpoint has no server-side OPHID query parameter.
 
 ## Move to another host
 
-Stop the old collector, copy this repository and the complete private `config/`
+Stop the old collector, copy `compose.yaml` and the complete private `config/`
 directory to the new host using a protected transfer, and run the quick-start
 commands there. Preserve the `.secrets/` subdirectory and permissions. You can
 instead run setup again with new tokens. There are no absolute workstation paths,
@@ -213,18 +225,27 @@ project root on `PYTHONPATH`. CI runs the same smoke test inside the image on
 native AMD64 and ARM64 runners, plus Windows/Linux unit tests. It checks real
 exec parsing and HTTP output against a local receiver using fake credentials.
 
-Create an empty GitHub repository and upload/commit the contents of this project,
-excluding `config/`, `.venv/`, `.tools/` and generated files. No GitHub owner or
-private infrastructure endpoint is embedded. The included MIT license permits
-public reuse. Keep the community-project disclaimer when publishing.
+To build from source, download or clone the repository and explicitly use the
+development override:
+
+```text
+docker compose -f compose.yaml -f compose.build.yaml build
+docker compose -f compose.yaml -f compose.build.yaml run --rm setup
+docker compose -f compose.yaml -f compose.build.yaml up -d collector
+```
+
+The included MIT license permits public reuse. Keep the community-project
+disclaimer when publishing. Forks should update the release links and default
+image in `compose.yaml` for their own repository. Never publish `config/`.
 
 Pushes and pull requests trigger CI. A pushed version tag such as `v0.1.0`
 publishes `ghcr.io/<owner>/<repository>:0.1.0` only after all test/container jobs
-pass. The workflow checks the tag against the Python version. Set GHCR package
-visibility to public after the initial publication. To use the published image,
-replace `image:` in both Compose services with that versioned GHCR reference,
-remove `build:`, and run `docker compose pull`. No image has been published merely
-by creating these files.
+pass. The workflow checks the tag against the Python version and attaches a
+ready-to-use `compose.yaml` to the GitHub release. Set GHCR package visibility
+to public after the initial publication. Releases use explicit version tags;
+there is no moving `latest` tag. To upgrade, read the release notes, replace
+`compose.yaml` with the new release's file, run `docker compose --profile tools pull`,
+then `docker compose up -d collector`. Preserve your private `config/` directory.
 
 Update the version in `collector/__init__.py`, `Dockerfile` and `compose.yaml`
 together. Base runtime uses Python 3.13 on Debian Bookworm; Telegraf is pinned to

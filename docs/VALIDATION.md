@@ -14,20 +14,20 @@ Completed locally on Windows with Python 3.13:
 - Confirmation that the selected Python and Telegraf Docker tags have Linux
   AMD64 and ARM64 images.
 
+Completed in [GitHub Actions run 46636568055](https://github.com/WernerGrillmeier/infoblox-kentik-collector/actions/runs/46636568055):
+
+- Windows and Linux unit-test jobs.
+- Native Linux AMD64 and ARM64 Docker builds, container ownership and runtime
+  checks, and real Telegraf exec-to-HTTP smoke tests with synthetic credentials.
+
 Not yet completed:
 
-- Docker image build/run and container ownership smoke tests: Docker is not
-  installed on the development workstation.
-- The real Telegraf exec-to-HTTP smoke test: downloading the official Windows
-  binary returned HTTP 403. The test is included and runs in container CI.
 - Live Infoblox authentication, tenant-specific label discovery and metric
   availability: no customer token was supplied or read from unrelated systems.
 - Live Kentik ingestion and Metrics Explorer verification: no customer account
   was used.
-- GitHub Actions and image publication: these run after the project is uploaded
-  to its own GitHub repository. No remote repository is configured in this copy.
 
-Before a public release, run CI and the README quick start against a test tenant,
+Before production use, run the README quick start against a test tenant,
 select one OPHID, compare its source values with Kentik, then exercise all-host
 mode and a token rotation. Offline fixture results do not establish live API
 compatibility or delivery.

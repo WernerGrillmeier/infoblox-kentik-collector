@@ -1,0 +1,8 @@
+# Optional development override; normal installations use compose.yaml alone.
+services:
+  collector:
+    image: infoblox-kentik-collector:dev
+    build: .
+  setup:
+    image: infoblox-kentik-collector:dev
+    build: .
