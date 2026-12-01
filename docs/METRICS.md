@@ -7,11 +7,13 @@ without an explicit monitoring query.
 | Measurement | Fields | Meaning |
 | --- | --- | --- |
 | `infoblox_source_<source_sample_name>` | `value` (float) | Original sample, preserving units and counter/gauge semantics from Infoblox. All nonempty original labels become `ib_<label>` tags. |
+| `infoblox_dhcp_lps` | `value` (float, ACKs/second) | DHCPv4 LPS estimate including renewals, derived from `onprem_kea_pkt4_ack_sent`. Preserves the counter's tags. This is a rate gauge, not a cumulative counter or a count of unique new leases. |
 | `infoblox_host_status` | `state_online`, `state_degraded`, `state_error`, `state_offline`, `state_pending`, `state_awaiting_approval`, `state_unknown` | One-hot **last-known** composite state. |
 | `infoblox_host_status` | `disconnected` (when supplied) | 1 when Infoblox reports a disconnection timestamp, otherwise 0. Can coexist with last-known online state. |
 | `infoblox_host_status` | `maintenance` (when supplied) | 1 for enabled, 0 for disabled. |
 | `infoblox_service_status` | `state_started`, `state_starting`, `state_stopping`, `state_stopped`, `state_error`, `state_unknown` | One-hot service state; additional `service_id` and `service_type` tags. Includes DFP where deployed. |
 | `infoblox_collector` | `inventory_ok`, `metrics_ok` | 1 for successful read/validation of that source. |
+| `infoblox_collector` | `rates_ok` | 0 if the runtime rate-state update fails; raw source metrics still emit and overall `success` becomes 0. |
 | `infoblox_collector` | `success` | 1 when both reads succeed, some selected source samples exist and no explicitly selected host is absent from inventory. |
 | `infoblox_collector` | `hosts_selected`, `hosts_missing` | Selected hosts in inventory; configured OPHIDs absent from inventory. |
 | `infoblox_collector` | `samples_received`, `samples_selected`, `samples_unattributed`, `samples_filtered`, `samples_nonfinite` | Per-collection sample counts, not cumulative counters. |
@@ -32,3 +34,29 @@ Recommended first checks in Kentik:
 Use the `catalog` command for actual source measurement names. This project
 deliberately does not label synthetic test names as vendor-supported metrics.
 It also does not install Kentik dashboards or alert policies automatically.
+
+## DHCP LPS including renewals (0.1.2)
+
+The collector computes `(ACK_now - ACK_previous) / elapsed_seconds` for each
+fully labeled source series, after applying the configured OPHID and source
+metric filters. Keep `onprem_kea_pkt4_ack_sent` included in those filters.
+ACKs cover renewals as well as new allocations; retransmitted ACKs and other
+ACK responses may also contribute. This is not a unique-lease count.
+
+Two valid samples are needed. Counter decreases, negative values, intervals
+longer than three configured polling intervals, and missing series produce no
+rate until a new baseline exists. Unchanged counters produce zero. Repeated or
+out-of-order timestamps do not advance the baseline. A reset that catches up
+past the old count between polls cannot be detected from the counter alone.
+
+Source timestamps are used where supplied; otherwise collection timestamps are
+used. The rate is an interval average, not instantaneous throughput. Cached
+source data without timestamps can produce alternating zeros and bursts.
+State lives in `/tmp/collector/dhcp-rates.json` (tmpfs); container restarts require
+two fresh samples. No credentials are stored in that file. `check` does not
+consume the rate baseline; manually invoking `collect` does.
+
+In Kentik Metrics Explorer choose measurement `infoblox_dhcp_lps`, metric `value`,
+group by `ib_host` (or `ophid`), Line visualization, Average aggregation and
+Transformation **None**. The measurement is already per second: do not apply
+Counter or Rate again. Title: `DHCPv4 LPS by host (ACKs, including renewals)`.

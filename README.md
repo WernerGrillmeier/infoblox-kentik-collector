@@ -7,7 +7,7 @@ Interactive setup supports hidden token paste, US/EU regions, and either all
 OPHIDs (including future hosts) or an explicit selection. No InfluxDB server,
 inbound port, Portal installation, or access to the monitored hosts is required.
 
-**Version 0.1.1 is a first integration candidate.** Source contracts and offline
+**Version 0.1.2 is a first integration candidate.** Source contracts and offline
 fixtures are tested. Live access to your tenant, the metric names it exposes, and
 visibility in Kentik must be checked during installation. This is an independent
 community project, not an official Infoblox or Kentik integration.
@@ -29,7 +29,7 @@ the actual subset depends on your hosts, permissions and subscriptions.
 
 Threat Defense coverage here means the DFP service state and the host/protocol
 metrics returned by that endpoint. **Security-event aggregation, threat-category
-counts and blocked-query reports are not implemented in 0.1.1.** The published
+counts and blocked-query reports are not implemented in 0.1.2.** The published
 DNS Events schema identifies a network/DFP by name but has no OPHID field. Guessing
 that relationship would make host selection unreliable. Tenant-wide and other
 samples without an attributable OPHID are omitted in both selection modes.
@@ -45,17 +45,17 @@ samples without an attributable OPHID are omitted in both selection modes.
 
 ## Quick start
 
-The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.1`
+The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.2`
 for Linux AMD64 and ARM64. No Git, Python installation, registry login or local
 build is needed.
 
-Download [compose.yaml from release v0.1.1](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.1/compose.yaml)
+Download [compose.yaml from release v0.1.2](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.2/compose.yaml)
 into an empty directory and open a terminal there. On a Linux VM:
 
 ```sh
 mkdir infoblox-kentik
 cd infoblox-kentik
-curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.1/compose.yaml
+curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.2/compose.yaml
 ```
 
 Then run these commands (also supported in PowerShell and CMD):
@@ -150,8 +150,11 @@ The container never requires interactive input after configuration.
   time, which is **not proof that the original host observation is fresh**. Host
   states are last-known values; `disconnected=1` must be checked even when
   `state_online=1`. Missing fields are omitted or explicitly classified unknown.
-- Counters remain counters. Compute rates in your monitoring queries with reset
-  handling. No event windows or fabricated delta counters are generated.
+- Original counters are preserved. Version 0.1.2 also emits `infoblox_dhcp_lps`,
+  an ACK-derived DHCPv4 rate including renewals, calculated from consecutive
+  `onprem_kea_pkt4_ack_sent` samples. See [rate semantics and dashboard setup](docs/METRICS.md#dhcp-lps-including-renewals-012).
+  In Kentik, use `value`, Average aggregation, and Transformation **None**.
+  Startup, resets and long gaps require a new baseline before emitting a rate.
 - NaN/infinite values are omitted and counted. Samples without OPHID are counted
   as unattributed and omitted. Duplicate output identities reject that source
   batch instead of silently overwriting one series with another.
@@ -238,8 +241,8 @@ The included MIT license permits public reuse. Keep the community-project
 disclaimer when publishing. Forks should update the release links and default
 image in `compose.yaml` for their own repository. Never publish `config/`.
 
-Pushes and pull requests trigger CI. A pushed version tag such as `v0.1.1`
-publishes `ghcr.io/<owner>/<repository>:0.1.1` only after all test/container jobs
+Pushes and pull requests trigger CI. A pushed version tag such as `v0.1.2`
+publishes `ghcr.io/<owner>/<repository>:0.1.2` only after all test/container jobs
 pass. The workflow checks the tag against the Python version and attaches a
 ready-to-use `compose.yaml` to the GitHub release. Set GHCR package visibility
 to public after the initial publication. Releases use explicit version tags;

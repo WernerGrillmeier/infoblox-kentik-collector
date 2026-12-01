@@ -1,5 +1,15 @@
 # Initial validation record
 
+## Version 0.1.2 DHCP ACK rate
+
+All 55 local unit tests pass. New coverage checks the elapsed-time rate, zero
+activity, resets, outages, missing series, duplicate/out-of-order timestamps,
+separate hosts/services, persisted/corrupt state, tenant isolation, concurrent
+writers, OPHID filtering and read-only checks preserving the baseline.
+The Telegraf container smoke test now asserts delivery of a derived 2.5 ACK/s
+point as part of its eight-point synthetic batch. CI and live validation are
+recorded separately; local unit tests alone do not prove tenant delivery.
+
 ## Version 0.1.1 pagination correction
 
 The first EU tenant diagnostic on ARM64 returned 44 dictionary rows in `results`,

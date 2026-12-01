@@ -132,7 +132,8 @@ def main(argv=None):
         elif args.command == "healthcheck":
             return 0 if healthy(cfg, args.work_dir) else 1
         elif args.command in ("collect", "check"):
-            lines, health, errors = collect(cfg, secrets, work_dir=args.work_dir)
+            lines, health, errors = collect(cfg, secrets, work_dir=args.work_dir,
+                                           update_rates=args.command == "collect")
             for error in errors:
                 print(error, file=sys.stderr)
             if args.command == "collect":

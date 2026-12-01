@@ -8,14 +8,15 @@ from pathlib import Path
 from .api import Client
 from .config import CollectorError, KENTIK_ENDPOINTS, atomic_json
 from .metrics import Point, convert, inventory_points, parse_metrics, selected_hosts
+from .rates import dhcp_rates
 
 
-def collect(cfg, secrets, *, client=None, work_dir=None):
+def collect(cfg, secrets, *, client=None, work_dir=None, update_rates=True):
     cooldown_path = Path(work_dir) / "rate-limit.json" if work_dir else None
     client = client or Client(cfg, secrets["infoblox_token"], cooldown_path=cooldown_path)
     started, now_ns = time.monotonic(), time.time_ns()
     errors, points = [], []
-    health = {"inventory_ok": 0, "metrics_ok": 0, "hosts_selected": 0, "hosts_missing": 0,
+    health = {"inventory_ok": 0, "metrics_ok": 0, "rates_ok": 1, "hosts_selected": 0, "hosts_missing": 0,
               "samples_received": 0, "samples_selected": 0, "samples_unattributed": 0,
               "samples_filtered": 0, "samples_nonfinite": 0}
     try:
@@ -34,10 +35,16 @@ def collect(cfg, secrets, *, client=None, work_dir=None):
         points.extend(new_points)
         health.update(stats)
         health["metrics_ok"] = 1
+        if work_dir is not None and update_rates:
+            try:
+                points.extend(dhcp_rates(new_points, cfg, work_dir))
+            except CollectorError as exc:
+                health["rates_ok"] = 0
+                errors.append(str(exc))
     except CollectorError as exc:
         errors.append(str(exc))
     # Empty/unattributable output is not successful monitoring, even if HTTP was 200.
-    health["success"] = int(health["inventory_ok"] and health["metrics_ok"] and
+    health["success"] = int(health["inventory_ok"] and health["metrics_ok"] and health["rates_ok"] and
                             health["samples_selected"] > 0 and not health["hosts_missing"])
     health["duration_seconds"] = time.monotonic() - started
     if health["metrics_ok"] and not health["samples_selected"]:

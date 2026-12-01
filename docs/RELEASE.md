@@ -1,9 +1,17 @@
 Prebuilt Linux container for AMD64 and ARM64, including Python and Telegraf.
 
-Version 0.1.1 fixes host discovery when Infoblox omits `results` on an empty
-final inventory page. Previously, a valid host list followed by that page failed
-with `Unexpected Infoblox host-list response.` Regression coverage reproduces
-44 hosts followed by the empty response. Invalid/error envelopes still fail.
+Version 0.1.2 adds `infoblox_dhcp_lps` (`value`, ACKs/second), a DHCPv4 lease-rate
+estimate including renewals. It uses the change in `onprem_kea_pkt4_ack_sent`
+divided by elapsed seconds, separately for every source series and selected host.
+Raw ACK counters remain available. No configuration change or setup rerun is needed.
+
+Allow two successful polling cycles after startup. Counter resets and long gaps
+warm up a new baseline instead of emitting misleading rates. In Kentik select
+the new measurement, `value`, group by `ib_host`, Average aggregation and
+Transformation None. Do not apply a second rate/counter transformation.
+
+The rate is an ACK-based proxy, not a count of unique new leases. It includes
+renewals and other ACK responses. See docs/METRICS.md for limitations.
 
 To upgrade, replace your existing `compose.yaml` with the attached file and pull
 the image. Preserve the local `config/` directory. If initial setup failed, rerun
