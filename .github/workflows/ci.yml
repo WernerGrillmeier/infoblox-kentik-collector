@@ -1,0 +1,73 @@
+name: Test and release
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q collector tests
+      - run: python -m unittest discover -s tests -v
+      - run: git diff --check
+
+  container:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker build -t collector-smoke .
+      - run: docker run --rm collector-smoke --version
+      - name: Real Telegraf exec to HTTP smoke test
+        run: >-
+          docker run --rm --read-only --cap-drop ALL
+          --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m,mode=1777
+          -v "$PWD:/src:ro" -e PYTHONPATH=/app
+          --entrypoint python collector-smoke /src/tests/telegraf_smoke.py
+      - name: Verify setup ownership and runtime access
+        run: |
+          mkdir config
+          docker run --rm --user 0:0 -v "$PWD/config:/config" --entrypoint python collector-smoke -c 'from collector.config import save, validate; save("/config", validate({}), {"infoblox_token":"fixture", "kentik_email":"test@example.invalid", "kentik_token":"fixture"})'
+          docker run --rm --read-only -v "$PWD/config:/config:ro" collector-smoke validate
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: [test, container]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify version tag
+        run: |
+          VERSION=$(python -c 'from collector import __version__; print(__version__)')
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish multi-platform image
+        run: docker buildx build --platform linux/amd64,linux/arm64 --tag "$IMAGE" --push .

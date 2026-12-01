@@ -1,0 +1,242 @@
+# Infoblox Kentik Collector
+
+A standalone Docker container that reads Infoblox Portal monitoring data, converts
+it to InfluxDB Line Protocol, and sends it to Kentik NMS through Telegraf.
+
+Interactive setup supports hidden token paste, US/EU regions, and either all
+OPHIDs (including future hosts) or an explicit selection. No InfluxDB server,
+inbound port, Portal installation, or access to the monitored hosts is required.
+
+**Version 0.1.0 is a first integration candidate.** Source contracts and offline
+fixtures are tested. Live access to your tenant, the metric names it exposes, and
+visibility in Kentik must be checked during installation. This is an independent
+community project, not an official Infoblox or Kentik integration.
+
+## Data collected
+
+| Source | Collection |
+| --- | --- |
+| Infoblox Metrics Endpoint | Host and protocol samples actually exposed by the account, with an identifiable OPHID label |
+| Infrastructure Management | Last-known host status, disconnected indicator and maintenance status when supplied |
+| Host service inventory | DNS, DHCP, DFP and other deployed services' reported states |
+| Collector | Collection success, API availability, sample counts, missing selected hosts and collection duration |
+
+The collector does not invent a fixed CPU/DNS/DFP metric catalogue. Setup reads
+the available samples and matches the actual OPHID label against registered host
+IDs. You can list the available measurements and select metric-name patterns.
+Infoblox documents CPU, memory, port and protocol metrics for its Metrics Endpoint;
+the actual subset depends on your hosts, permissions and subscriptions.
+
+Threat Defense coverage here means the DFP service state and the host/protocol
+metrics returned by that endpoint. **Security-event aggregation, threat-category
+counts and blocked-query reports are not implemented in 0.1.0.** The published
+DNS Events schema identifies a network/DFP by name but has no OPHID field. Guessing
+that relationship would make host selection unreliable. Tenant-wide and other
+samples without an attributable OPHID are omitted in both selection modes.
+
+## Requirements
+
+- Docker Engine with Docker Compose v2 on Linux, or Docker Desktop using Linux
+  containers on Windows/macOS. Release CI targets AMD64 and ARM64.
+- Outbound HTTPS access to your Infoblox Portal region and Kentik ingestion region.
+- An Infoblox service-account API key with **Customer Metrics** permission and
+  read access to Infrastructure host details. Do not grant write access for this tool.
+- Kentik NMS/custom-metrics access, a Kentik account email and its API token.
+
+## Quick start
+
+Download or clone this repository, then open a terminal in its root. The same
+commands work in PowerShell, CMD, macOS Terminal and Linux shells:
+
+```text
+docker compose build
+docker compose run --rm setup
+docker compose run --rm collector check
+docker compose up -d collector
+docker compose logs -f collector
+```
+
+The setup wizard asks for regions, tokens (hidden while pasting), Kentik email,
+host selection, metric patterns and interval. Choose `all` or host numbers such
+as `1,3`. It checks both Infoblox reads before saving. Setup does not submit a
+Kentik test point; starting the collector begins delivery.
+
+The initial read-only `check` returns a nonzero exit code for missing selected
+hosts, unreadable sources or no matching metric samples. Nothing is sent to
+Kentik by `check`, `hosts`, `catalog`, `validate`, or `setup`.
+
+In Kentik's **Metrics Explorer**, look for `infoblox_collector` and measurements
+starting with `infoblox_source_`. Filter by `collector_id` and `ophid`. Confirm
+values for one known server and check logs for HTTP output errors. Custom metric
+ingestion is not an automatic NMS device-discovery or device-enrollment workflow.
+
+## Configuration and token handling
+
+Setup writes only to the local `config/` directory:
+
+```text
+config/
+  config.json
+  .secrets/
+    credentials-<generation>.json
+```
+
+`config.json` contains no authentication tokens. A separate credentials file
+contains `infoblox_token`, `kentik_email`, and `kentik_token`. These secrets are
+plaintext protected by filesystem access controls, **not encrypted at rest**.
+The entire directory is excluded from Git and from the Docker build context.
+Protect it with the host's permissions and disk encryption; do not upload it.
+
+Setup runs as root only to initialize the bind mount and assign generated files
+to UID/GID 10001. The monitoring container runs as UID/GID 10001, with a read-only
+root filesystem and read-only configuration. On Windows/macOS, host access is also
+governed by the directory's native ACLs. Use a dedicated `config/` directory.
+
+At runtime a restrictive Telegraf configuration containing the Kentik credential
+is generated in `/tmp`, which Compose mounts as tmpfs. The Infoblox credential
+is used only by the collector. No secret is passed in command arguments, printed
+by diagnostics, included in metric output, or baked into an image.
+
+To rotate tokens or change selection:
+
+```text
+docker compose stop collector
+docker compose run --rm setup
+docker compose up -d collector
+```
+
+An empty token prompt keeps its current value. Setup switches to new credentials
+atomically and removes the previous credential file after a successful save.
+Changes take effect on restart. Do not run setup and monitoring concurrently.
+
+For unattended setup, provision `config/config.json` using
+`examples/config.json` and a credentials JSON file under `config/.secrets/`
+through your secret manager. Set `secrets_file` to its basename. Grant UID 10001
+read access; on Linux use mode 0700 for `.secrets/` and 0600 for the files.
+The container never requires interactive input after configuration.
+
+## Selection and metric semantics
+
+- `mode: "all"`, `ophids: []`: export every attributable host sample. Newly
+  appearing OPHIDs are included automatically.
+- `mode: "selected"`, `ophids: ["id-a", "id-b"]`: exact matching, never substring
+  matching or fallback to all. Missing selected hosts produce a failure signal.
+- `ophid_label`: discovered during setup by matching labels to real inventory
+  OPHIDs. If no unambiguous label exists, setup fails without replacing the
+  previous configuration. Display names are never substituted for identifiers.
+- `metric_include` and `metric_exclude`: shell-style patterns matched against
+  original sample names; exclusion wins. These affect source metrics, not
+  collector diagnostics. Host/service states can separately be disabled with
+  `host_status` / `service_status`.
+- Source measurement `example_cpu_ratio` becomes
+  `infoblox_source_example_cpu_ratio` with numeric field `value`. Source labels
+  are preserved with an `ib_` prefix; normalized `ophid` and `collector_id` tags
+  are also added. Preserving labels avoids merging interfaces, CPUs or histogram
+  buckets. Review `catalog` and `collect` output locally before cloud delivery:
+  metric labels may include infrastructure names or addresses.
+- Source timestamps are preserved. Samples without timestamps use the collection
+  time, which is **not proof that the original host observation is fresh**. Host
+  states are last-known values; `disconnected=1` must be checked even when
+  `state_online=1`. Missing fields are omitted or explicitly classified unknown.
+- Counters remain counters. Compute rates in your monitoring queries with reset
+  handling. No event windows or fabricated delta counters are generated.
+- NaN/infinite values are omitted and counted. Samples without OPHID are counted
+  as unattributed and omitted. Duplicate output identities reject that source
+  batch instead of silently overwriting one series with another.
+
+See [docs/METRICS.md](docs/METRICS.md) for field definitions and alert suggestions.
+
+## Diagnostics
+
+```text
+docker compose run --rm collector validate
+docker compose run --rm collector hosts
+docker compose run --rm collector catalog
+docker compose run --rm collector check
+docker compose run --rm collector collect
+docker compose ps
+```
+
+`collect` prints actual line protocol to stdout and errors to stderr; it does not
+send data. Treat its output as private operational data. `catalog` shows metric
+names/tag keys without sample values. Docker health indicates recent successful
+**collection**, not acknowledgement from Kentik. Check Telegraf's logs and Kentik
+itself for delivery verification. Docker restart policy does not restart a merely
+unhealthy container; the running agent keeps attempting collection automatically.
+
+HTTP 401/403 usually means the wrong key, region or permissions. Empty metrics
+may mean Customer Metrics is unavailable for the selected hosts. Unknown OPHID
+labels require inspecting your tenant's actual export; do not disable filtering
+as a workaround. TLS verification is always enabled and redirects are refused.
+For a corporate CA, mount its PEM bundle and set `SSL_CERT_FILE` for Python;
+configure Telegraf's `tls_ca` in the runtime template if Kentik traffic also uses
+TLS inspection. Do not disable verification. Redirect refusal applies to the
+Infoblox transport; Telegraf uses its own HTTP client against the fixed Kentik URL.
+
+Collection defaults to 60 seconds. Timeouts, retry count, response bytes, sample
+count and inventory page count are bounded; optional settings are defined in
+`collector/config.py`. Requests honor `Retry-After` within the collection budget.
+If the server requests a longer delay, the current collection fails instead of
+sleeping indefinitely. HTTP 429 cooldowns are retained in tmpfs across scheduled
+collections (but not container restarts). Inspect rate-limit errors and increase
+the poll interval.
+
+Telegraf batches at most 1,000 metrics per request and buffers up to 20,000
+metrics in memory. A long Kentik outage, buffer overflow, process restart, or
+non-retryable output rejection can lose samples. There is no durable backlog or
+historical replay in this version. All-mode still downloads the same account-wide
+snapshot as selected-mode: OPHID filtering happens locally, since Infoblox's
+published Metrics Endpoint has no server-side OPHID query parameter.
+
+## Move to another host
+
+Stop the old collector, copy this repository and the complete private `config/`
+directory to the new host using a protected transfer, and run the quick-start
+commands there. Preserve the `.secrets/` subdirectory and permissions. You can
+instead run setup again with new tokens. There are no absolute workstation paths,
+host-specific dependencies, or application database to migrate. Do not run two
+copies with the same `collector_id` and overlapping host selection.
+
+## Development and publishing
+
+Python 3.13 is the reference runtime. Create a virtual environment and run:
+
+```text
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m compileall -q collector tests
+```
+
+Tests use synthetic fixtures; their sample names are not promised Infoblox metric
+names. With Telegraf installed, run `python tests/telegraf_smoke.py` with the
+project root on `PYTHONPATH`. CI runs the same smoke test inside the image on
+native AMD64 and ARM64 runners, plus Windows/Linux unit tests. It checks real
+exec parsing and HTTP output against a local receiver using fake credentials.
+
+Create an empty GitHub repository and upload/commit the contents of this project,
+excluding `config/`, `.venv/`, `.tools/` and generated files. No GitHub owner or
+private infrastructure endpoint is embedded. The included MIT license permits
+public reuse. Keep the community-project disclaimer when publishing.
+
+Pushes and pull requests trigger CI. A pushed version tag such as `v0.1.0`
+publishes `ghcr.io/<owner>/<repository>:0.1.0` only after all test/container jobs
+pass. The workflow checks the tag against the Python version. Set GHCR package
+visibility to public after the initial publication. To use the published image,
+replace `image:` in both Compose services with that versioned GHCR reference,
+remove `build:`, and run `docker compose pull`. No image has been published merely
+by creating these files.
+
+Update the version in `collector/__init__.py`, `Dockerfile` and `compose.yaml`
+together. Base runtime uses Python 3.13 on Debian Bookworm; Telegraf is pinned to
+1.40.4 and the parser to 0.26.0. Review and rebuild for dependency updates.
+
+## API references
+
+- [Infoblox Metrics Endpoint OpenAPI](https://csp.infoblox.com/apidoc/docs/CustomerMetrics)
+- [Infoblox Infrastructure Management OpenAPI](https://csp.infoblox.com/apidoc/docs/Infrastructure)
+- [Infoblox DNS Events OpenAPI](https://csp.infoblox.com/apidoc/docs/DNSEvents)
+- [Kentik NMS custom metrics and authentication](https://kb.kentik.com/v1/docs/kentik-nms-configuration)
+- [Kentik's Telegraf integration example](https://www.kentik.com/blog/using-telegraf-to-feed-api-json-data-into-kentik-nms/)
+
+Schema review date: 2026-12-01. Public API documentation is evidence of the
+contract, not proof of access or available measurements in a particular tenant.

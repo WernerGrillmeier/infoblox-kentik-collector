@@ -1,0 +1,13 @@
+/config/
+/.venv/
+/.tools/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/.coverage
+/.pytest_cache/
+/dist/
+/.env
+*.log
+*.tar.gz
+*.zip

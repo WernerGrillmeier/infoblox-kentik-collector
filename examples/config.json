@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "infoblox_url": "https://csp.infoblox.com",
+  "kentik_region": "us",
+  "collector_id": "infoblox",
+  "interval_seconds": 60,
+  "mode": "all",
+  "ophids": [],
+  "ophid_label": "ophid",
+  "metric_include": ["*"],
+  "metric_exclude": [],
+  "host_status": true,
+  "service_status": true,
+  "secrets_file": "credentials.json"
+}

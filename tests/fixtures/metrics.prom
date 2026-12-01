@@ -1,0 +1,11 @@
+# HELP example_cpu_ratio Synthetic test metric, not an asserted Infoblox metric name.
+# TYPE example_cpu_ratio gauge
+example_cpu_ratio{ophid="host-a",cpu="0"} 0.25
+example_cpu_ratio{ophid="host-a",cpu="1"} 0.5
+example_cpu_ratio{ophid="host-b",cpu="0"} 0.75
+# TYPE example_dns_queries counter
+example_dns_queries_total{ophid="host-a",service="dns"} 123
+example_dns_queries_total{ophid="host-b",service="dfp"} 321
+# TYPE example_tenant_total gauge
+example_tenant_total 999
+# EOF

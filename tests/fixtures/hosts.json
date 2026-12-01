@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "id": "infra/host/fixture-a",
+      "ophid": "host-a",
+      "display_name": "Example DNS server",
+      "composite_status": "online",
+      "disconnected_at": null,
+      "maintenance_mode": "disabled",
+      "services": [
+        {"service_id": "infra/service/fixture-dns", "service_type": "dns", "status": {"status": "started"}},
+        {"service_id": "infra/service/fixture-dhcp", "service_type": "dhcp", "status": {"status": "stopped"}}
+      ]
+    },
+    {
+      "id": "infra/host/fixture-b",
+      "ophid": "host-b",
+      "display_name": "Example Threat Defense server",
+      "composite_status": "online",
+      "disconnected_at": "2026-01-01T00:00:00Z",
+      "services": [
+        {"service_id": "infra/service/fixture-dfp", "service_type": "dfp", "status": {"status": "started"}}
+      ]
+    }
+  ],
+  "page": {"page_token": null}
+}
