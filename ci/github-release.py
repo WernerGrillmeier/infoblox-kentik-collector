@@ -1,6 +1,7 @@
 """Publish the installation asset after a protected GitLab tag reaches GitHub."""
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -54,10 +55,29 @@ def verify_tag(tag, commit):
             time.sleep(10)
 
 
+def verify_credentials():
+    owner = REPO.split("/")[0]
+    if request("/user")["login"].lower() != owner.lower():
+        raise ValueError("Release credential belongs to a different account.")
+    if not request(f"/repos/{REPO}").get("permissions", {}).get("push"):
+        raise ValueError("Release account lacks repository write access.")
+    basic = base64.b64encode(f"{owner}:{os.environ['GITHUB_RELEASE_TOKEN']}".encode()).decode()
+    req = Request(f"https://ghcr.io/token?service=ghcr.io&scope=repository:{REPO.lower()}:pull,push",
+                  headers={"Authorization": "Basic " + basic})
+    with build_opener(NoRedirect()).open(req, timeout=30) as response:
+        if not json.loads(response.read()).get("token"):
+            raise ValueError("GHCR did not grant an authentication token.")
+    print("GitHub account/repository access and GHCR authentication verified; nothing published.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--check-credentials", action="store_true")
     args = parser.parse_args()
+    if args.check_credentials:
+        verify_credentials()
+        return
     tag = os.environ["CI_COMMIT_TAG"]
     commit = os.environ["CI_COMMIT_SHA"]
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or not re.fullmatch(r"[a-f0-9]{40}", commit):

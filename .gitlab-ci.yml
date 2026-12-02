@@ -24,6 +24,13 @@ container_tests:
   script:
     - bash ci/test-container.sh
 
+check_release_access:
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - python3 ci/github-release.py --check-credentials
+
 publish_release:
   stage: release
   resource_group: collector-release

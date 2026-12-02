@@ -15,6 +15,26 @@ spec.loader.exec_module(release)
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_credential_check_uses_only_read_requests_and_fixed_registry(self):
+        with patch.dict(os.environ, {"GITHUB_RELEASE_TOKEN": "fixture-release-token"}), \
+                patch.object(release, "request", side_effect=[{"login": "WernerGrillmeier"}, {"permissions": {"push": True}}]) as api, \
+                patch.object(release, "build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = b'{"token":"fixture-registry-token"}'
+            release.verify_credentials()
+            self.assertEqual(api.call_args_list[0].args, ("/user",))
+            self.assertEqual(api.call_args_list[1].args, (f"/repos/{release.REPO}",))
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.get_method(), "GET")
+            self.assertTrue(request.full_url.startswith("https://ghcr.io/token?"))
+            self.assertNotIn("fixture-release-token", request.full_url)
+            self.assertIsNone(request.data)
+
+    def test_credential_check_rejects_wrong_account_before_registry(self):
+        with patch.object(release, "request", return_value={"login": "another-user"}), patch.object(release, "build_opener") as opener:
+            with self.assertRaises(ValueError):
+                release.verify_credentials()
+            opener.assert_not_called()
+
     def test_waits_for_mirror_and_resolves_annotated_tag(self):
         commit = "a" * 40
         replies = [HTTPError("https://api.github.com", 404, "not mirrored", {}, io.BytesIO()),

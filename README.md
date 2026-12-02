@@ -381,7 +381,9 @@ as a **protected, masked and hidden** CI/CD variable with variable expansion
 disabled. Use a GitHub classic PAT with `write:packages` (which includes reading
 packages) and `public_repo` for the public release/asset API; do not grant private
 repository access or package deletion. Store the token only in GitLab's CI/CD
-settings. GitHub Actions should be disabled after this pipeline is configured.
+settings. Protected default-branch pipelines check GitHub account/repository access
+and GHCR authentication without publishing anything. GitHub Actions should be
+disabled after this pipeline is configured.
 Forks must update the fixed owner/repository in both `ci/publish.sh` and
 `ci/github-release.py`. The release scripts never need Infoblox or Kentik tokens.
 
