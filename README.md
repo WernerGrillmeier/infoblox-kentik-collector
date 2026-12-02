@@ -332,6 +332,11 @@ copies with the same `collector_id` and overlapping host selection.
 
 ## Development and publishing
 
+GitLab is the primary development and CI location. GitHub receives a one-way
+code mirror and continues to host public releases and the GHCR container image.
+Maintainers push changes and version tags to GitLab; direct edits to the GitHub
+mirror can stop synchronization because divergent refs are preserved.
+
 Python 3.13 is the reference runtime. Create a virtual environment and run:
 
 ```text
@@ -342,8 +347,8 @@ python -m compileall -q collector tests
 
 Tests use synthetic fixtures; their sample names are not promised Infoblox metric
 names. With Telegraf installed, run `python tests/telegraf_smoke.py` with the
-project root on `PYTHONPATH`. CI runs the same smoke test inside the image on
-native AMD64 and ARM64 runners, plus Windows/Linux unit tests. It checks real
+project root on `PYTHONPATH`. GitLab CI runs Linux unit tests and the same smoke
+test inside AMD64 and ARM64 images (ARM64 uses QEMU on the AMD64 runner). It checks real
 exec parsing and HTTP output against a local receiver using fake credentials.
 
 To build from source, download or clone the repository and explicitly use the
@@ -359,14 +364,28 @@ The included MIT license permits public reuse. Keep the community-project
 disclaimer when publishing. Forks should update the release links and default
 image in `compose.yaml` for their own repository. Never publish `config/`.
 
-Pushes and pull requests trigger CI. A pushed version tag such as `v0.1.4`
-publishes `ghcr.io/<owner>/<repository>:0.1.4` only after all test/container jobs
-pass. The workflow checks the tag against the Python version and attaches a
-ready-to-use `compose.yaml` to the GitHub release. Set GHCR package visibility
+GitLab pushes trigger CI. A protected version tag such as `v0.1.4`
+publishes `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.4` only after
+all test/container jobs pass. The workflow checks the tag against the Python
+version, waits for the exact tag commit to reach GitHub, and attaches a
+ready-to-use `compose.yaml` to the GitHub release. Existing image versions and
+installation assets are preserved when retrying a release. Set GHCR package visibility
 to public after the initial publication. Releases use explicit version tags;
 there is no moving `latest` tag. To upgrade, read the release notes, replace
 `compose.yaml` with the new release's file, run `docker compose --profile tools pull`,
 then `docker compose up -d collector`. Preserve your private `config/` directory.
+
+Maintainer setup: assign a Docker-capable GitLab runner with the `collector` tag
+and AMD64/ARM64 execution support. Protect `v*` tags. Add `GITHUB_RELEASE_TOKEN`
+as a **protected, masked and hidden** CI/CD variable with variable expansion
+disabled. Use a GitHub classic PAT with `write:packages` (which includes reading
+packages) and `public_repo` for the public release/asset API; do not grant private
+repository access or package deletion. Store the token only in GitLab's CI/CD
+settings. Protected default-branch pipelines check GitHub account/repository access
+and GHCR authentication without publishing anything. GitHub Actions should be
+disabled after this pipeline is configured.
+Forks must update the fixed owner/repository in both `ci/publish.sh` and
+`ci/github-release.py`. The release scripts never need Infoblox or Kentik tokens.
 
 Update the version in `collector/__init__.py`, `Dockerfile` and `compose.yaml`
 together. Base runtime uses Python 3.13 on Debian Bookworm; Telegraf is pinned to
