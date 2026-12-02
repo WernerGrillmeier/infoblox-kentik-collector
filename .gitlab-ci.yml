@@ -1,0 +1,11 @@
+stages: [validate]
+
+runner_preflight:
+  stage: validate
+  tags: [documentation]
+  script:
+    - python3 --version
+    - docker version --format '{{.Server.Version}}'
+    - docker buildx version
+    - docker buildx inspect
+    - docker run --rm --platform linux/arm64 busybox:1.37.0 uname -m
