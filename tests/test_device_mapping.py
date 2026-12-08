@@ -1,8 +1,9 @@
-"""Setup mapping, credential routing, and unchanged collection behavior."""
+"""Setup mapping, credential routing, and device-attributed collection."""
 
 import contextlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from collector.cli import configure_device_mappings, setup
 from collector.config import CollectorError, load, save, validate
 from collector.kentik import DEVICE_URLS, KentikClient, candidates, parse_devices
+from collector.metrics import Point, attribute_devices, convert, parse_metrics
 from collector.runtime import collect
 from test_collector import FixtureClient, HOSTS, Opener, Response, SECRETS, cfg
 
@@ -94,12 +96,80 @@ class MappingConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(CollectorError, "size limit"):
             cfg(device_mappings=mappings)
 
-    def test_mapping_does_not_change_metrics_or_telegraf_delivery(self):
+    def test_mapping_enriches_only_matching_host_points_and_preserves_values(self):
         with patch("collector.runtime.time.time_ns", return_value=1767225600000000000), \
                 patch("collector.runtime.time.monotonic", return_value=1):
             before = collect(cfg(), SECRETS, client=FixtureClient())
             after = collect(cfg(device_mappings=BINDING), SECRETS, client=FixtureClient())
-        self.assertEqual(before, after)
+        self.assertEqual(before[1:], after[1:])
+        old_lines, new_lines = before[0].splitlines(), after[0].splitlines()
+        self.assertEqual(len(old_lines), len(new_lines))
+        mapped = []
+        for old, new in zip(old_lines, new_lines):
+            if re.search(r',ophid=host-a(?:,| )', old):
+                self.assertIn(',device_id=101,device_name=Example\\ DNS\\ server,', new)
+                self.assertEqual(new.replace(',device_id=101,device_name=Example\\ DNS\\ server', ''), old)
+                mapped.append(old.split(',')[0])
+            else:
+                self.assertEqual(old, new)
+        self.assertIn('infoblox_host_status', mapped)
+        self.assertIn('infoblox_service_status', mapped)
+        self.assertTrue(any(name.startswith('infoblox_source_') for name in mapped))
+
+    def test_source_device_labels_cannot_override_confirmed_mapping(self):
+        raw = 'example{ophid="host-a",device_id="wrong",device_name="wrong"} 3\n'
+        points, _ = convert(parse_metrics(raw, 'text/plain', 100), cfg())
+        point = attribute_devices(points, cfg(device_mappings=BINDING))[0]
+        self.assertEqual(point.tags['device_id'], '101')
+        self.assertEqual(point.tags['ib_device_id'], 'wrong')
+        self.assertEqual(point.tags['ib_device_name'], 'wrong')
+        self.assertNotIn('device_id', points[0].tags)
+
+    def test_device_names_escape_as_tags_and_non_host_points_stay_unmapped(self):
+        name = 'DNS Paris, rack=1\\primary'
+        config = cfg(device_mappings={'host-a': {'device_id': '101', 'device_name': name}})
+        points = [Point('test', {'ophid': 'host-a'}, {'value': 1}, 100),
+                  Point('infoblox_collector', {'collector_id': 'host-a'}, {'success': 1}, 100)]
+        output = attribute_devices(points, config)
+        self.assertIn(r'device_name=DNS\ Paris\,\ rack\=1\\primary', output[0].line())
+        self.assertEqual(output[0].fields, {'value': 1})
+        self.assertIs(output[1], points[1])
+        self.assertEqual(attribute_devices(points, {}), points)
+
+    def test_selected_hosts_remain_filtered_even_if_other_host_is_mapped(self):
+        lines, _, _ = collect(cfg(mode='selected', ophids=['host-b'], device_mappings=BINDING),
+                              SECRETS, client=FixtureClient())
+        self.assertNotIn('ophid=host-a', lines)
+        self.assertNotIn('device_id=', lines)
+        self.assertIn('ophid=host-b', lines)
+
+    def test_mapping_changes_preserve_rate_baselines_and_enrich_derived_rates(self):
+        class Client:
+            count, timestamp = 100, 100
+
+            def hosts(self):
+                return [{'ophid': 'host-a'}]
+
+            def metrics(self):
+                return (f'onprem_kea_pkt4_ack_sent{{ophid="host-a"}} {self.count} {self.timestamp}\n# EOF\n',
+                        'application/openmetrics-text')
+
+        client = Client()
+        with tempfile.TemporaryDirectory() as directory:
+            collect(cfg(), SECRETS, client=client, work_dir=directory)
+            for binding in (BINDING, {'host-a': {'device_id': '102', 'device_name': 'Renamed DNS'}}, {}):
+                client.count += 60
+                client.timestamp += 30
+                lines, health, errors = collect(cfg(device_mappings=binding), SECRETS,
+                                                client=client, work_dir=directory)
+                self.assertFalse(errors)
+                self.assertEqual(health['rates_ok'], 1)
+                rate = next(line for line in lines.splitlines() if line.startswith('infoblox_dhcp_lps,'))
+                self.assertIn(' leases_per_second=2.0 ', rate)
+                if binding:
+                    self.assertIn(',device_id=' + binding['host-a']['device_id'] + ',', rate)
+                else:
+                    self.assertNotIn('device_id=', rate)
 
 
 class MappingWizardTests(unittest.TestCase):

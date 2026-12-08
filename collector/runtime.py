@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .api import Client
 from .config import CollectorError, KENTIK_ENDPOINTS, atomic_json
-from .metrics import Point, convert, inventory_points, parse_metrics, selected_hosts
+from .metrics import Point, attribute_devices, convert, inventory_points, parse_metrics, selected_hosts
 from .rates import dhcp_rates
 
 
@@ -52,6 +52,7 @@ def collect(cfg, secrets, *, client=None, work_dir=None, update_rates=True):
     if health["hosts_missing"]:
         errors.append("Some selected OPHIDs are missing from the current host inventory.")
     points.append(Point("infoblox_collector", {"collector_id": cfg["collector_id"]}, health, now_ns))
+    points = attribute_devices(points, cfg)
     return "\n".join(p.line() for p in points) + "\n", health, errors
 
 

@@ -65,7 +65,14 @@ def main():
             assert secrets["kentik_token"] not in body
             assert "infoblox_dhcp_lps" in body and "leases_per_second=0.06666666666666667" in body
             assert len([line for line in body.splitlines() if line]) == 8
-            print("PASS: real Telegraf parsed 8 fixture points including DHCP LPS, preserved host selection and sent the Kentik headers over HTTP.")
+            mapped = [line for line in body.splitlines() if ',ophid=host-a' in line]
+            assert len(mapped) == 7
+            for line in mapped:
+                assert ',device_id=101,' in line
+                assert r',device_name=DNS\ Paris\,\ rack\=1,' in line
+            other = next(line for line in body.splitlines() if line.startswith('infoblox_escape_test,'))
+            assert 'device_id=' not in other and 'device_name=' not in other
+            print("PASS: real Telegraf parsed 8 fixture points including mapped host/status/DHCP LPS dimensions and sent the Kentik headers over HTTP.")
     finally:
         server.shutdown()
         server.server_close()

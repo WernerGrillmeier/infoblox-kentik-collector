@@ -1,37 +1,39 @@
 Prebuilt Linux container for AMD64 and ARM64, including Python and Telegraf.
 
-Version 0.1.5 adds optional OPHID-to-Kentik-device mapping during interactive setup.
-After token entry and host selection, setup reads existing Kentik devices, suggests
-exact name/IP matches, and lets you confirm, manually choose, or leave each host
-unmapped. Confirmed device IDs and names are saved in local configuration.
+Version 0.1.6 activates the device mappings saved during setup. Every mapped
+host's source metrics, host/service status and DHCP LPS now include device_id and
+device_name as Influx tags. Existing 0.1.5 mappings are used automatically after
+upgrade. Unmapped hosts and collector-wide health retain their previous output.
 
-The Kentik token needs `admin.device:read` for this optional inventory read.
-Setup does not create or update Kentik devices. This release only stores the
-associations: metric output, device labels, schemas and dashboards are unchanged.
+Measurement names, numerical fields, selection and rate calculations are unchanged.
+Device metadata is added after rate calculation, so mapping changes do not reset
+its source baseline. No runtime inventory calls, device creation, schema migration
+or dashboard edits are introduced.
 
-Existing configurations work without rerunning setup. To use mapping, stop the
-collector and rerun setup after upgrading. Blank credential prompts reuse saved
-credentials. Cancellation or an API failure preserves the previous configuration.
-Keep a protected backup of the previous config directory before rerunning setup:
-older releases do not recognize the new `device_mappings` configuration key.
+New tags apply only to new samples and introduce new time-series identities.
+Historical samples are not relabeled. Verify recent samples in Metrics Explorer
+using the mapped device_id, ophid and device_name. Built-in NMS device panels
+may require compatible measurement schemas or templates; labels alone do not
+convert custom measurements into built-in SNMP metrics.
 
-To upgrade, replace your existing `compose.yaml` with the attached file, preserve
-your local `config/` directory, and run:
+To upgrade, preserve config/ and replace compose.yaml with the attached file:
 
 ```text
-docker compose stop collector
 docker compose --profile tools pull
-docker compose run --rm setup
-docker compose run --rm collector check
 docker compose up -d collector
 ```
 
-For a fresh installation, download the attached compose.yaml into an empty
-directory and run the same commands, omitting the initial stop command. No Git,
-Python installation or local image build is required. Tokens stay in local
-configuration; do not upload the config directory.
+If mappings are not configured, stop the collector, run
+`docker compose run --rm setup`, then start it again. Device discovery requires
+admin.device:read on the Kentik token. Blank token prompts reuse saved credentials.
+Rerun setup to refresh device names or change mappings, then restart collection.
+Container restarts require two fresh samples for DHCP LPS.
 
-Validation includes 88 unit tests and container checks on both architectures.
-Live device discovery and matching should be verified with your tenant.
-All existing collection behavior, including ACK-based DHCP leases per second,
-is preserved. This is an independent community integration.
+For a fresh installation, download the attached compose.yaml to an empty directory,
+pull the images, run setup, run `docker compose run --rm collector check`, and start
+the collector. No Git, Python installation or local build is needed.
+
+Validation: 92 unit tests and real Telegraf serialization/HTTP smoke checks for
+AMD64 and ARM64, including device-name escaping and labels on derived DHCP LPS.
+Live device attribution in your Kentik tenant still needs verification after upgrade.
+Credentials remain in local configuration; never upload config/.
