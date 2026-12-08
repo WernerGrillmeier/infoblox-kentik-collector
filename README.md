@@ -130,6 +130,60 @@ The container never requires interactive input after configuration.
 
 ## Selection and metric semantics
 
+### Device mapping during setup (unreleased; source builds)
+
+The next version adds an optional device-mapping step after OPHID selection.
+It is not included in the published `0.1.4` image. The step saves local associations
+only: metric output, Telegraf delivery, dashboards and Kentik devices are unchanged.
+It does not yet add `device_id` or `device_name` to exported metrics.
+
+Choose `y` to read existing Kentik devices using the entered email/token and selected
+US/EU region. The token needs **`admin.device:read`** in addition to its existing
+metric permissions. The only Kentik request made by setup is
+`GET /device/v202504beta2/device`; setup never creates or updates devices and never
+sends metric samples. Choose `n` to skip this step without a Kentik inventory request.
+
+For each selected Infoblox host, the wizard suggests an existing mapping or an
+exact name/IP match. Enter confirms the displayed suggestion; a listed number or
+`id:<device ID>` selects another device. Ambiguous matches require an explicit
+choice. `0` leaves the host unmapped, and a Kentik device can be assigned to only
+one OPHID. The device list distinguishes reported NMS configuration from devices
+without it; mapping does not perform NMS onboarding. The IP comparison uses
+Infoblox's host `ip_address`, not its potentially shared NAT address.
+
+Confirmed entries are stored in `config/config.json`, separate from tokens:
+
+```json
+"device_mappings": {
+  "example-ophid": {
+    "device_id": "12345",
+    "device_name": "example-dns-server"
+  }
+}
+```
+
+These are illustrative values; each installation discovers and chooses its own
+hosts and devices. All stored IDs and names are rechecked against Kentik inventory
+when reviewing mappings. A renamed device is presented with its current name;
+a deleted device requires a replacement or an unmapped choice. Completing a review
+replaces saved mappings with the choices for the currently selected hosts.
+Skipping preserves existing mappings. After changing regions or credentials,
+existing mappings must be reviewed before setup can save; previous associations
+are not suggested in the new context.
+
+In `all` mode, future hosts still enter monitoring exactly as before. They remain
+unmapped until setup is rerun. No runtime Kentik inventory calls or device-label
+enrichment have been added. Rerun setup using the reconfiguration commands above;
+Enter at each token prompt reuses the saved token. Cancelling or failing an API
+read leaves existing configuration and credentials untouched.
+
+Old configurations load with an empty mapping. Releases before this feature do
+not recognize `device_mappings`; retain your previous configuration for rollback.
+The mapping API contract is defined in Kentik's
+[DeviceService schema](https://github.com/kentik/api-schema-public/blob/master/proto/kentik/device/v202504beta2/device.proto).
+
+### Monitoring selection
+
 - `mode: "all"`, `ophids: []`: export every attributable host sample. Newly
   appearing OPHIDs are included automatically.
 - `mode: "selected"`, `ophids: ["id-a", "id-b"]`: exact matching, never substring

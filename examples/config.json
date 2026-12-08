@@ -11,5 +11,6 @@
   "metric_exclude": [],
   "host_status": true,
   "service_status": true,
+  "device_mappings": {},
   "secrets_file": "credentials.json"
 }
