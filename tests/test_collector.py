@@ -346,7 +346,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertFalse(healthy(cfg(), d))
 
     def test_setup_wizard_saves_exact_selection_and_never_echoes_tokens(self):
-        answers = ["us", "eu", SECRETS["kentik_email"], "1", "*", "60", "test-collector"]
+        answers = ["us", "eu", SECRETS["kentik_email"], "1", "n", "*", "60", "test-collector"]
         with tempfile.TemporaryDirectory() as d, patch("collector.cli.Client", return_value=FixtureClient()), patch("builtins.input", side_effect=answers), patch("getpass.getpass", side_effect=[SECRETS["infoblox_token"], SECRETS["kentik_token"]]), contextlib.redirect_stdout(io.StringIO()) as out:
             setup(d)
             saved, credentials = load(d)

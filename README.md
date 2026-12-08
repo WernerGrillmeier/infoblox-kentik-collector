@@ -7,7 +7,7 @@ Interactive setup supports hidden token paste, US/EU regions, and either all
 OPHIDs (including future hosts) or an explicit selection. No InfluxDB server,
 inbound port, Portal installation, or access to the monitored hosts is required.
 
-**Version 0.1.4 is a first integration candidate.** Source contracts and offline
+**Version 0.1.5 is a first integration candidate.** Source contracts and offline
 fixtures are tested. Live access to your tenant, the metric names it exposes, and
 visibility in Kentik must be checked during installation. This is an independent
 community project, not an official Infoblox or Kentik integration.
@@ -29,7 +29,7 @@ the actual subset depends on your hosts, permissions and subscriptions.
 
 Threat Defense coverage here means the DFP service state and the host/protocol
 metrics returned by that endpoint. **Security-event aggregation, threat-category
-counts and blocked-query reports are not implemented in 0.1.4.** The published
+counts and blocked-query reports are not implemented in 0.1.5.** The published
 DNS Events schema identifies a network/DFP by name but has no OPHID field. Guessing
 that relationship would make host selection unreliable. Tenant-wide and other
 samples without an attributable OPHID are omitted in both selection modes.
@@ -45,17 +45,17 @@ samples without an attributable OPHID are omitted in both selection modes.
 
 ## Quick start
 
-The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.4`
+The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.5`
 for Linux AMD64 and ARM64. No Git, Python installation, registry login or local
 build is needed.
 
-Download [compose.yaml from release v0.1.4](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.4/compose.yaml)
+Download [compose.yaml from release v0.1.5](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.5/compose.yaml)
 into an empty directory and open a terminal there. On a Linux VM:
 
 ```sh
 mkdir infoblox-kentik
 cd infoblox-kentik
-curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.4/compose.yaml
+curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.5/compose.yaml
 ```
 
 Then run these commands (also supported in PowerShell and CMD):
@@ -70,7 +70,7 @@ docker compose logs -f collector
 
 The setup wizard offers only `us` and `eu` for the Infoblox region. It asks for
 regions, tokens (hidden while pasting), Kentik email,
-host selection, metric patterns and interval. Choose `all` or host numbers such
+host selection, optional Kentik device mapping, metric patterns and interval. Choose `all` or host numbers such
 as `1,3`. It checks both Infoblox reads before saving. Setup does not submit a
 Kentik test point; starting the collector begins delivery.
 
@@ -130,6 +130,60 @@ The container never requires interactive input after configuration.
 
 ## Selection and metric semantics
 
+### Device mapping during setup
+
+Version 0.1.5 adds an optional device-mapping step after OPHID selection.
+The step saves local associations
+only: metric output, Telegraf delivery, dashboards and Kentik devices are unchanged.
+It does not yet add `device_id` or `device_name` to exported metrics.
+
+Choose `y` to read existing Kentik devices using the entered email/token and selected
+US/EU region. The token needs **`admin.device:read`** in addition to its existing
+metric permissions. The only Kentik request made by setup is
+`GET /device/v202504beta2/device`; setup never creates or updates devices and never
+sends metric samples. Choose `n` to skip this step without a Kentik inventory request.
+
+For each selected Infoblox host, the wizard suggests an existing mapping or an
+exact name/IP match. Enter confirms the displayed suggestion; a listed number or
+`id:<device ID>` selects another device. Ambiguous matches require an explicit
+choice. `0` leaves the host unmapped, and a Kentik device can be assigned to only
+one OPHID. The device list distinguishes reported NMS configuration from devices
+without it; mapping does not perform NMS onboarding. The IP comparison uses
+Infoblox's host `ip_address`, not its potentially shared NAT address.
+
+Confirmed entries are stored in `config/config.json`, separate from tokens:
+
+```json
+"device_mappings": {
+  "example-ophid": {
+    "device_id": "12345",
+    "device_name": "example-dns-server"
+  }
+}
+```
+
+These are illustrative values; each installation discovers and chooses its own
+hosts and devices. All stored IDs and names are rechecked against Kentik inventory
+when reviewing mappings. A renamed device is presented with its current name;
+a deleted device requires a replacement or an unmapped choice. Completing a review
+replaces saved mappings with the choices for the currently selected hosts.
+Skipping preserves existing mappings. After changing regions or credentials,
+existing mappings must be reviewed before setup can save; previous associations
+are not suggested in the new context.
+
+In `all` mode, future hosts still enter monitoring exactly as before. They remain
+unmapped until setup is rerun. No runtime Kentik inventory calls or device-label
+enrichment have been added. Rerun setup using the reconfiguration commands above;
+Enter at each token prompt reuses the saved token. Cancelling or failing an API
+read leaves existing configuration and credentials untouched.
+
+Old configurations load with an empty mapping. Releases before this feature do
+not recognize `device_mappings`; retain your previous configuration for rollback.
+The mapping API contract is defined in Kentik's
+[DeviceService schema](https://github.com/kentik/api-schema-public/blob/master/proto/kentik/device/v202504beta2/device.proto).
+
+### Monitoring selection
+
 - `mode: "all"`, `ophids: []`: export every attributable host sample. Newly
   appearing OPHIDs are included automatically.
 - `mode: "selected"`, `ophids: ["id-a", "id-b"]`: exact matching, never substring
@@ -151,7 +205,7 @@ The container never requires interactive input after configuration.
   time, which is **not proof that the original host observation is fresh**. Host
   states are last-known values; `disconnected=1` must be checked even when
   `state_online=1`. Missing fields are omitted or explicitly classified unknown.
-- Original counters are preserved. Version 0.1.4 also emits `infoblox_dhcp_lps`,
+- Original counters are preserved. Version 0.1.5 also emits `infoblox_dhcp_lps`,
   an ACK-derived DHCPv4 rate including renewals, calculated from consecutive
   `onprem_kea_pkt4_ack_sent` samples. See [rate semantics and dashboard setup](docs/METRICS.md#dhcp-lps-including-renewals-013).
   In Kentik, use `leases_per_second`, Average aggregation, and Transformation **None**.
@@ -364,8 +418,8 @@ The included MIT license permits public reuse. Keep the community-project
 disclaimer when publishing. Forks should update the release links and default
 image in `compose.yaml` for their own repository. Never publish `config/`.
 
-GitLab pushes trigger CI. A protected version tag such as `v0.1.4`
-publishes `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.4` only after
+GitLab pushes trigger CI. A protected version tag such as `v0.1.5`
+publishes `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.5` only after
 all test/container jobs pass. The workflow checks the tag against the Python
 version, waits for the exact tag commit to reach GitHub, and attaches a
 ready-to-use `compose.yaml` to the GitHub release. Existing image versions and

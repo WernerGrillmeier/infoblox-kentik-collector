@@ -37,12 +37,17 @@ DEFAULTS = {
     "metric_exclude": [],
     "host_status": True,
     "service_status": True,
+    "device_mappings": {},
     "secrets_file": "credentials.json",
 }
 
 
 def identifier(value):
     return isinstance(value, str) and bool(re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", value))
+
+
+def device_name(value):
+    return isinstance(value, str) and 0 < len(value) <= 256 and bool(value.strip()) and all(c.isprintable() for c in value)
 
 
 def validate(raw):
@@ -89,8 +94,22 @@ def validate(raw):
     for key in ("host_status", "service_status"):
         if type(cfg[key]) is not bool:
             raise CollectorError(f"{key} must be true or false.")
+    mappings, device_ids = cfg["device_mappings"], set()
+    if not isinstance(mappings, dict) or len(mappings) > 10000:
+        raise CollectorError("Device mappings must be an object with at most 10000 OPHIDs.")
+    for ophid, entry in mappings.items():
+        if (not identifier(ophid) or not isinstance(entry, dict) or
+                set(entry) != {"device_id", "device_name"} or
+                not identifier(entry["device_id"]) or not device_name(entry["device_name"])):
+            raise CollectorError("Each device mapping requires a valid OPHID, device_id and device_name.")
+        if entry["device_id"] in device_ids:
+            raise CollectorError("A Kentik device can be mapped to only one OPHID.")
+        device_ids.add(entry["device_id"])
+    cfg["device_mappings"] = {ophid: dict(entry) for ophid, entry in mappings.items()}
     if not isinstance(cfg["secrets_file"], str) or not re.fullmatch(r"[A-Za-z0-9_-]+\.json", cfg["secrets_file"]):
         raise CollectorError("Invalid secrets filename.")
+    if len((json.dumps(cfg, indent=2) + "\n").encode("utf-8")) > 1048576:
+        raise CollectorError("Configuration exceeds the size limit; reduce device mappings or selection.")
     return cfg
 
 

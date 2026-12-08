@@ -11,7 +11,8 @@ from pathlib import Path
 from . import __version__
 from .api import Client
 from .config import CollectorError, DEFAULTS, INFOBLOX_REGIONS, load, save, validate, validate_secrets
-from .metrics import convert, infer_ophid_label, parse_metrics
+from .kentik import KentikClient, candidates
+from .metrics import convert, infer_ophid_label, parse_metrics, selected_hosts
 from .runtime import collect, healthy, record_health, start
 
 
@@ -48,10 +49,87 @@ def parse_selection(value, hosts):
     return "selected", sorted(hosts[i]["ophid"] for i in indices)
 
 
+def configure_device_mappings(cfg, secrets, hosts, *, context_changed=False):
+    while True:
+        answer = prompt("Map selected Infoblox hosts to existing Kentik devices? y/n", "y").lower()
+        if answer in ("y", "yes", "n", "no"):
+            break
+        print("Choose y or n.")
+    if answer in ("n", "no"):
+        if context_changed and cfg["device_mappings"]:
+            raise CollectorError("Review device mappings after changing regions or credentials. Existing setup has not changed.")
+        print("Device mapping skipped; existing mappings preserved.")
+        return cfg["device_mappings"]
+    print("Reading Kentik device inventory (requires admin.device:read)...")
+    devices = KentikClient(cfg, secrets).devices()
+    selected = selected_hosts(hosts, cfg)
+    previous = {} if context_changed else cfg["device_mappings"]
+    if context_changed and cfg["device_mappings"]:
+        print("Regions or credentials changed; previous mappings will not be suggested.")
+    if cfg["device_mappings"]:
+        print("This review replaces stored mappings with your choices for the currently selected hosts.")
+    if not devices:
+        print("No existing Kentik devices found. Onboard devices in Kentik, then rerun setup.")
+        if prompt("Save setup with all selected hosts unmapped? y/n", "n").lower() not in ("y", "yes"):
+            raise CollectorError("Setup cancelled; existing configuration has not changed.")
+        return {}
+    print("Kentik devices (choosing one does not enroll or change it):")
+    for i, device in enumerate(devices, 1):
+        addresses = ", ".join(device["ips"]) or "no IP reported"
+        nms = "NMS configured" if device["nms"] else "no NMS configuration reported"
+        print(f"  {i}. {safe_display(device['device_name'])} | ID {safe_display(device['device_id'])} | {safe_display(addresses)} | {nms}")
+    by_id = {d["device_id"]: d for d in devices}
+    mappings, assigned = {}, set()
+    for host in selected:
+        ophid = host["ophid"]
+        print(f"Infoblox: {safe_display(host.get('display_name') or '(unnamed)')} | OPHID {safe_display(ophid)} | {safe_display(host.get('ip_address') or 'no IP reported')}")
+        saved = previous.get(ophid)
+        matches = candidates(host, devices)
+        suggestion = by_id.get(saved["device_id"]) if saved else None
+        if saved and suggestion is None:
+            print("Previously mapped device is absent from Kentik; choose a replacement or leave unmapped.")
+        if suggestion is None:
+            if len(matches) == 1:
+                suggestion = matches[0]
+            elif len(matches) > 1:
+                print("Multiple name/IP matches; choose explicitly. No automatic match selected.")
+        default = "0"
+        if suggestion and suggestion["device_id"] not in assigned:
+            default = str(devices.index(suggestion) + 1)
+            print(f"Suggested: {safe_display(suggestion['device_name'])} | ID {safe_display(suggestion['device_id'])}; Enter confirms this choice.")
+        while True:
+            value = prompt("Kentik device number, id:<device ID>, or 0 to leave unmapped", default)
+            if value == "0":
+                print("Left unmapped; rerun setup after onboarding or to choose a device.")
+                break
+            device = by_id.get(value[3:]) if value.startswith("id:") else None
+            if not value.startswith("id:"):
+                try:
+                    index = int(value) - 1
+                    device = devices[index] if 0 <= index < len(devices) else None
+                except ValueError:
+                    pass
+            if device is None:
+                print("Choose a listed device number, id:<device ID>, or 0.")
+                continue
+            if device["device_id"] in assigned:
+                print("That Kentik device is already mapped to another selected OPHID.")
+                continue
+            mappings[ophid] = {k: device[k] for k in ("device_id", "device_name")}
+            assigned.add(device["device_id"])
+            break
+    print(f"Device mappings: {len(mappings)} mapped, {len(selected) - len(mappings)} unmapped.")
+    if cfg["mode"] == "all":
+        print("Future hosts remain included in monitoring; rerun setup to map newly discovered OPHIDs.")
+    print("Mappings will be saved with setup; this version does not add device labels to metric output.")
+    return mappings
+
+
 def setup(directory):
     cfg, old_secrets = dict(DEFAULTS), {}
     if (Path(directory) / "config.json").exists():
         cfg, old_secrets = load(directory)
+    old_regions = (cfg["infoblox_url"], cfg["kentik_region"])
     print("Infoblox -> Kentik setup (tokens are hidden; Ctrl+C cancels)")
     print("Requires Infoblox Customer Metrics permission and read access to Infrastructure hosts.")
     current_region = next((r for r, u in INFOBLOX_REGIONS.items() if u == cfg["infoblox_url"]), None)
@@ -85,6 +163,8 @@ def setup(directory):
             break
         except CollectorError as exc:
             print(str(exc))
+    context_changed = old_regions != (cfg["infoblox_url"], cfg["kentik_region"]) or old_secrets != secrets
+    cfg["device_mappings"] = configure_device_mappings(cfg, secrets, hosts, context_changed=context_changed)
     print("Reading the Metrics Endpoint and identifying its OPHID label...")
     client = Client(cfg, secrets["infoblox_token"])
     text, content_type = client.metrics()
