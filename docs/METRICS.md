@@ -19,6 +19,14 @@ without an explicit monitoring query.
 | `infoblox_collector` | `samples_received`, `samples_selected`, `samples_unattributed`, `samples_filtered`, `samples_nonfinite` | Per-collection sample counts, not cumulative counters. |
 | `infoblox_collector` | `duration_seconds` | Wall duration of collection. |
 
+Since 0.1.6, all points associated with a configured OPHID mapping also carry
+`device_id` and `device_name` string tags. This includes source metrics, host and
+service status, and DHCP LPS. The tags come from confirmed local setup mappings;
+source labels remain separately prefixed with `ib_`. Unmapped hosts and the
+collector-wide health measurement keep their previous tags. Field types and
+values are unchanged. Tags apply to future samples, not historical data. Native
+NMS device panels may require compatible measurement schemas or templates.
+
 Recommended first checks in Kentik:
 
 1. Alert on absence of `infoblox_collector` for several collection intervals.

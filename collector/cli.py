@@ -12,7 +12,7 @@ from . import __version__
 from .api import Client
 from .config import CollectorError, DEFAULTS, INFOBLOX_REGIONS, load, save, validate, validate_secrets
 from .kentik import KentikClient, candidates
-from .metrics import convert, infer_ophid_label, parse_metrics, selected_hosts
+from .metrics import attribute_devices, convert, infer_ophid_label, parse_metrics, selected_hosts
 from .runtime import collect, healthy, record_health, start
 
 
@@ -121,7 +121,7 @@ def configure_device_mappings(cfg, secrets, hosts, *, context_changed=False):
     print(f"Device mappings: {len(mappings)} mapped, {len(selected) - len(mappings)} unmapped.")
     if cfg["mode"] == "all":
         print("Future hosts remain included in monitoring; rerun setup to map newly discovered OPHIDs.")
-    print("Mappings will be saved with setup; this version does not add device labels to metric output.")
+    print("Mappings will be saved with setup and used as device_id/device_name labels on mapped host metrics.")
     return mappings
 
 
@@ -231,6 +231,7 @@ def main(argv=None):
             text, content_type = Client(cfg, secrets["infoblox_token"]).metrics()
             samples = parse_metrics(text, content_type, cfg["max_samples"])
             points, stats = convert(samples, cfg)
+            points = attribute_devices(points, cfg)
             print(json.dumps({"stats": stats, "measurements": sorted({p.measurement for p in points}),
                               "tag_keys": sorted({k for p in points for k in p.tags})}, indent=2))
         return 0

@@ -147,6 +147,20 @@ HOST_STATES = ("online", "degraded", "error", "offline", "pending", "awaiting ap
 SERVICE_STATES = ("started", "starting", "stopping", "stopped", "error", "unknown")
 
 
+def attribute_devices(points, cfg):
+    """Attach confirmed device dimensions after source/rate identity processing."""
+    mappings = cfg.get("device_mappings", {})
+    result = []
+    for point in points:
+        mapping = mappings.get(point.tags.get("ophid"))
+        if mapping:
+            point = Point(point.measurement, {**point.tags,
+                          "device_id": mapping["device_id"], "device_name": mapping["device_name"]},
+                          point.fields, point.timestamp_ns)
+        result.append(point)
+    return result
+
+
 def inventory_points(hosts, cfg, now_ns):
     points = []
     for host in selected_hosts(hosts, cfg):
