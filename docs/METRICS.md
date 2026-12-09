@@ -4,7 +4,7 @@ Every original `infoblox_*` measurement has a `collector_id` tag. Host-scoped me
 an `ophid` tag. Do not aggregate unrelated counter types or different collectors
 without an explicit monitoring query.
 
-Development builds also emit [reviewed Kentik native aliases](NATIVE_METRICS.md)
+Version 0.1.7 also emits [reviewed Kentik native aliases](NATIVE_METRICS.md)
 for mapped devices. Those use schema-defined `device_id`, `device_name`, and
 `origin` dimensions instead of custom OPHID/collector tags. The linked reference
 lists all source-to-native mappings, exact field types, service enums, exclusions,

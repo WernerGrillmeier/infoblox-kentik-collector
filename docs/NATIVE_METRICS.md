@@ -1,7 +1,6 @@
 # Kentik native measurements
 
-This development change adds native aliases alongside the existing measurements.
-It is not included in the published 0.1.6 image. No dashboard migration, historical
+Version 0.1.7 adds native aliases alongside the existing measurements. No dashboard migration, historical
 rewrite, Kentik device creation, or change of device collection method is performed.
 
 ## Reviewed contracts
@@ -100,7 +99,7 @@ Do not sum cumulative counters over the selected time range.
 
 ## Preview and rollback
 
-Native aliases default to enabled in builds containing this change. Existing
+Native aliases default to enabled starting with version 0.1.7. Existing
 configuration files remain valid and existing saved mappings are reused.
 After installing such a build, preview without sending metrics or consuming the
 DHCP rate baseline:

@@ -1,8 +1,8 @@
 # Initial validation record
 
-## Native metric aliases (development)
+## Version 0.1.7 native metric aliases
 
-Date: 2026-12-09. Not yet included in a published image.
+Date: 2026-12-09. Release validation is recorded in the associated GitLab pipelines.
 
 - 104 offline unit tests passed on Python 3.13, covering schema types, service
   enums, OPHID/source filtering, ambiguous dimensions, memory pairing, timestamp
