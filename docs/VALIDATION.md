@@ -1,5 +1,13 @@
 # Initial validation record
 
+## Version 0.1.8 host metadata compatibility
+
+Regression coverage reproduces the reported CPU values/ages and the source-label
+shape using synthetic host and pool identities. Tests retain rejection of multiple
+series and mismatched memory pairs. Real Telegraf fixtures now include host_id
+and pool_id for CPU, memory, DNS QPS and DHCP counters/rates.
+
+
 ## Version 0.1.7 native metric aliases
 
 Date: 2026-12-09. Release validation is recorded in the associated GitLab pipelines.

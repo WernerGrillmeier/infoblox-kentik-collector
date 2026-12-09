@@ -17,7 +17,7 @@ points, _ = convert(samples, cfg)
 points.extend(inventory_points(json.loads((directory / "hosts.json").read_text())["results"], cfg, time.time_ns()))
 points.append(Point("infoblox_escape_test", {"label": "space comma, equals= backslash\\end"}, {"value": 1.25}, time.time_ns()))
 def ack_points(value, timestamp):
-    raw = f'onprem_kea_pkt4_ack_sent{{ophid="host-a",host="fixture-host"}} {value} {timestamp}\n# EOF\n'
+    raw = f'onprem_kea_pkt4_ack_sent{{ophid="host-a",host="fixture-host",host_id="fixture-id",pool_id="fixture-pool"}} {value} {timestamp}\n# EOF\n'
     return convert(parse_metrics(raw, "application/openmetrics-text", 100), cfg)[0]
 
 stamp = time.time_ns() // 1_000_000_000
@@ -29,7 +29,7 @@ points.extend(acks)
 for name, value in (("onprem_host_cpu_percentage_combined", 6.66),
                     ("onprem_host_memory_usage_used", 256),
                     ("onprem_host_memory_usage_total", 1024), ("onprem_named_qps", 3.6)):
-    raw = f'{name}{{ophid="host-a",host="fixture-host"}} {value} {stamp}\n# EOF\n'
+    raw = f'{name}{{ophid="host-a",host="fixture-host",host_id="fixture-id",pool_id="fixture-pool"}} {value} {stamp}\n# EOF\n'
     points.extend(convert(parse_metrics(raw, "application/openmetrics-text", 100), cfg)[0])
 aliases, stats = native_points(points, cfg, time.time_ns())
 assert not stats["native_rejected"]

@@ -87,7 +87,11 @@ def native_points(points, cfg, now_ns):
             raise ValueError
         # Host aliases must not reinterpret a lone CPU/core/subnet/view series
         # as a device total just because no second series happened to arrive.
-        allowed = {"ophid", "collector_id", "ib_host", "ib_ophid", "ib_" + cfg["ophid_label"]}
+        # Infoblox also attaches host_id/pool_id to host-level observations.
+        # Accept that metadata without promoting it into Kentik dimensions;
+        # the single-series check above still rejects multiple hosts/pools.
+        allowed = {"ophid", "collector_id", "ib_host", "ib_ophid", "ib_host_id", "ib_pool_id",
+                   "ib_" + cfg["ophid_label"]}
         if point.measurement == "infoblox_service_status":
             allowed |= {"service_id", "service_type"}
         if set(point.tags) - allowed:

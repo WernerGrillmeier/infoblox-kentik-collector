@@ -7,15 +7,17 @@ Interactive setup supports hidden token paste, US/EU regions, and either all
 OPHIDs (including future hosts) or an explicit selection. No InfluxDB server,
 inbound port, Portal installation, or access to the monitored hosts is required.
 
-**Version 0.1.7 is a first integration candidate.** Source contracts and offline
+**Version 0.1.8 is a first integration candidate.** Source contracts and offline
 fixtures are tested. Live access to your tenant, the metric names it exposes, and
 visibility in Kentik must be checked during installation. This is an independent
 community project, not an official Infoblox or Kentik integration.
 
-**Native measurements in 0.1.7:** mapped devices also
+**Native measurements (since 0.1.7):** mapped devices also
 receive reviewed native CPU, memory, DNS QPS, DHCPv4 counter/rate and service-state
 measurements. Existing measurements and dashboards remain available. See the
 [native mapping table, limitations and read-only preview](docs/NATIVE_METRICS.md).
+
+**Version 0.1.8 fixes native conversion for host metrics carrying Infoblox `host_id` and `pool_id` labels.** Existing tokens and device mappings are reused.
 
 ## Data collected
 
@@ -34,7 +36,7 @@ the actual subset depends on your hosts, permissions and subscriptions.
 
 Threat Defense coverage here means the DFP service state and the host/protocol
 metrics returned by that endpoint. **Security-event aggregation, threat-category
-counts and blocked-query reports are not implemented in 0.1.7.** The published
+counts and blocked-query reports are not implemented in 0.1.8.** The published
 DNS Events schema identifies a network/DFP by name but has no OPHID field. Guessing
 that relationship would make host selection unreliable. Tenant-wide and other
 samples without an attributable OPHID are omitted in both selection modes.
@@ -50,17 +52,17 @@ samples without an attributable OPHID are omitted in both selection modes.
 
 ## Quick start
 
-The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.7`
+The public image is `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.8`
 for Linux AMD64 and ARM64. No Git, Python installation, registry login or local
 build is needed.
 
-Download [compose.yaml from release v0.1.7](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.7/compose.yaml)
+Download [compose.yaml from release v0.1.8](https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.8/compose.yaml)
 into an empty directory and open a terminal there. On a Linux VM:
 
 ```sh
 mkdir infoblox-kentik
 cd infoblox-kentik
-curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.7/compose.yaml
+curl -fL -o compose.yaml https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.8/compose.yaml
 ```
 
 Then run these commands (also supported in PowerShell and CMD):
@@ -444,8 +446,8 @@ The included MIT license permits public reuse. Keep the community-project
 disclaimer when publishing. Forks should update the release links and default
 image in `compose.yaml` for their own repository. Never publish `config/`.
 
-GitLab pushes trigger CI. A protected version tag such as `v0.1.7`
-publishes `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.7` only after
+GitLab pushes trigger CI. A protected version tag such as `v0.1.8`
+publishes `ghcr.io/wernergrillmeier/infoblox-kentik-collector:0.1.8` only after
 all test/container jobs pass. The workflow checks the tag against the Python
 version, waits for the exact tag commit to reach GitHub, and attaches a
 ready-to-use `compose.yaml` to the GitHub release. Existing image versions and
