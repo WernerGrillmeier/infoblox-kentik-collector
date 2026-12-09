@@ -1,5 +1,14 @@
 # Initial validation record
 
+## Version 0.1.9 protocol service metadata
+
+All 109 local unit tests passed. Regression coverage reproduces the 16 reported
+DNS/DHCP source groups with synthetic identities, verifies native conversion and
+fractional ACK rates, and retains rejection of multiple services per OPHID. A
+service identity change starts a fresh rate baseline. Real Telegraf fixtures now
+include service_id on DNS QPS, DHCP ACK counters and derived rates.
+
+
 ## Version 0.1.8 host metadata compatibility
 
 Regression coverage reproduces the reported CPU values/ages and the source-label

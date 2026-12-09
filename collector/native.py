@@ -30,6 +30,8 @@ RULES = {
     "onprem_kea_pkt4_request_received": ((DHCP, "requests-counter", "counter"),),
     "onprem_kea_pkt4_ack_sent": ((DHCP, "acks-counter", "counter"),),
 }
+PROTOCOL_SOURCES = {PREFIX + name for name, targets in RULES.items()
+                    if any(path in (DNS, DHCP) for path, _, _ in targets)}
 MEMORY_USED = PREFIX + "onprem_host_memory_usage_used"
 MEMORY_TOTAL = PREFIX + "onprem_host_memory_usage_total"
 # Lifecycle states are translated by meaning, never by their ordinal position.
@@ -92,6 +94,11 @@ def native_points(points, cfg, now_ns):
         # the single-series check above still rejects multiple hosts/pools.
         allowed = {"ophid", "collector_id", "ib_host", "ib_ophid", "ib_host_id", "ib_pool_id",
                    "ib_" + cfg["ophid_label"]}
+        # Protocol samples and ACK-derived rates carry their service identity.
+        # Keep grouping by OPHID above: multiple services must not collapse into
+        # a single device total. CPU/memory do not gain this service dimension.
+        if point.measurement in PROTOCOL_SOURCES or point.measurement == "infoblox_dhcp_lps":
+            allowed.add("ib_service_id")
         if point.measurement == "infoblox_service_status":
             allowed |= {"service_id", "service_type"}
         if set(point.tags) - allowed:

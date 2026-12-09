@@ -1,10 +1,10 @@
 Prebuilt Linux container for AMD64 and ARM64, including Python and Telegraf.
 
-Version 0.1.8 fixes native conversion for Infoblox host metrics containing
-`host_id` and `pool_id` metadata. Version 0.1.7 incorrectly rejected these labels,
-even with one valid CPU sample per host. The fix accepts these labels while
-retaining checks for multiple source series, stale timestamps, invalid values,
-and mismatched memory pairs.
+Version 0.1.9 fixes native DNS/DHCP conversion for samples containing the
+Infoblox `service_id` label. Version 0.1.8 incorrectly rejected these labels even
+with one valid series per OPHID. The fix also accepts the label on ACK-derived
+rates, preserving fractional ACKs/second. Multiple service series still cannot
+collapse into a device total; CPU and memory do not gain service-scoped aliases.
 
 Native measurements remain available for mapped Infoblox hosts:
 
@@ -32,7 +32,7 @@ To upgrade, preserve config/ and replace compose.yaml with the attached file:
 
 ```bash
 cd ~/infoblox-kentik
-curl -fL -o compose.yaml.new https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.8/compose.yaml && mv compose.yaml.new compose.yaml
+curl -fL -o compose.yaml.new https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.9/compose.yaml && mv compose.yaml.new compose.yaml
 sudo docker compose --profile tools pull
 sudo docker compose up -d collector
 sudo docker compose exec collector python -m collector native-preview
@@ -48,9 +48,9 @@ Native aliases default to enabled. Set `"native_metrics": false` in config.json
 and restart to disable them. Remove that option before rolling back to an older
 image, since older versions reject unknown configuration keys.
 
-Validation covers 106 unit tests and real Telegraf serialization/HTTP smoke checks
-in the AMD64 and ARM64 release pipeline. The fixtures now include host_id and
-pool_id on CPU, memory, DNS QPS and DHCP counter/rate sources. Native CPU has also been checked live;
+Validation covers 109 unit tests and real Telegraf serialization/HTTP smoke checks
+in the AMD64 and ARM64 release pipeline. The fixtures include host_id and
+pool_id on host sources and service_id on DNS/DHCP counter/rate sources. Native CPU has also been checked live;
 the other aliases require tenant verification before using them for alerts.
 See docs/NATIVE_METRICS.md for exact mappings, exclusions and diagnostics.
 

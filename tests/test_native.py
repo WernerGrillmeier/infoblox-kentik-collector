@@ -13,6 +13,7 @@ from collector.config import CollectorError, save, validate
 from collector.metrics import Point, convert, inventory_points, parse_metrics
 from collector.native import CPU, DHCP, DNS, SERVICE, SYSTEM, native_points
 from collector.runtime import collect
+from collector.rates import derive
 from test_collector import HOSTS, SECRETS, FixtureClient
 
 NOW = 1_800_000_000_000_000_000
@@ -34,6 +35,58 @@ def fields(points, measurement):
 
 
 class NativeTests(unittest.TestCase):
+    def test_reported_protocol_metadata_converts_all_sixteen_groups(self):
+        mappings = {f"host-{i}": {"device_id": str(100 + i), "device_name": f"fixture-{i}"}
+                    for i in range(4)}
+        cfg = config(device_mappings=mappings)
+        samples = []
+        names = ["onprem_kea_pkt4_ack_sent", "onprem_kea_pkt4_discover_received",
+                 "onprem_kea_pkt4_offer_sent", "onprem_kea_pkt4_request_received"]
+        counts = [[80414, 36698, 33963], [61132, 25083, 25460],
+                  [61062, 25081, 25078], [80571, 36698, 150537]]
+        for name, values in zip(names, counts):
+            for i, value in enumerate(values):
+                samples.append(f'{name}{{ophid="host-{i}",host_id="id-{i}",pool_id="pool",service_id="dhcp-{i}"}} {value}')
+        for i, value in enumerate([0.966602, 0.699977, 0.366716, 1.833089]):
+            samples.append(f'onprem_named_qps{{ophid="host-{i}",host_id="id-{i}",pool_id="pool",service_id="dns-{i}"}} {value}')
+        points, _ = convert(parse_metrics("\n".join(samples) + "\n# EOF\n", "application/openmetrics-text", 100), cfg, NOW)
+        originals = [p.line() for p in points]
+        result, stats = native_points(points, cfg, NOW)
+        self.assertEqual(stats, {"native_points": 7, "native_rejected": 0, "native_unmapped": 0})
+        self.assertEqual(len(fields(result, DHCP)), 3)
+        self.assertEqual([p["query-rate"] for p in fields(result, DNS)], [1, 1, 0, 2])
+        self.assertEqual(sum(len(p.fields) for p in result), 16)
+        for point in result:
+            self.assertEqual(set(point.tags), {"device_id", "device_name", "origin"})
+        self.assertEqual(originals, [p.line() for p in points])
+        self.assertTrue(all("ib_service_id=" in line for line in originals))
+
+    def test_service_identity_preserved_for_rate_baseline_and_fractional_native_rate(self):
+        tags = {"ib_host_id": "host-id", "ib_pool_id": "pool-id", "ib_service_id": "service-a"}
+        first = source("onprem_kea_pkt4_ack_sent", 100, NOW - 30_000_000_000, **tags)
+        second = source("onprem_kea_pkt4_ack_sent", 102, **tags)
+        _, baseline = derive([first], {}, 90_000_000_000)
+        rates, _ = derive([second], baseline, 90_000_000_000)
+        result, stats = native_points([second, *rates], config(), NOW)
+        self.assertEqual(stats["native_rejected"], 0)
+        self.assertEqual(fields(result, DHCP), [{"acks-counter": 102, "acks-rate": 2 / 30}])
+        replacement = source("onprem_kea_pkt4_ack_sent", 1000, **{**tags, "ib_service_id": "service-b"})
+        self.assertEqual(derive([replacement], baseline, 90_000_000_000)[0], [])
+
+    def test_service_metadata_does_not_allow_ambiguous_protocols_or_scoped_cpu(self):
+        for name in ("onprem_named_qps", "onprem_kea_pkt4_ack_sent"):
+            points = [source(name, 10, ib_service_id="one"), source(name, 20, ib_service_id="two")]
+            result, stats = native_points(points, config(), NOW)
+            self.assertEqual(result, [])
+            self.assertEqual(stats["native_rejected"], 1)
+        rates = [Point("infoblox_dhcp_lps", {"ophid": "host-a", "ib_service_id": service},
+                       {"leases_per_second": 0.1}, NOW) for service in ("one", "two")]
+        self.assertEqual(native_points(rates, config(), NOW)[0], [])
+        for name in ("onprem_host_cpu_percentage_combined", "onprem_host_memory_usage_used"):
+            result, stats = native_points([source(name, 10, ib_service_id="one")], config(), NOW)
+            self.assertEqual(result, [])
+            self.assertEqual(stats["native_rejected"], 1)
+
     def test_reported_cpu_metadata_shape_survives_parser_and_native_conversion(self):
         # Synthetic identities, with values/ages from the reported regression.
         for value, age in [(6.31, 22.4), (10.62, 27.4), (7.99, 57.4),
