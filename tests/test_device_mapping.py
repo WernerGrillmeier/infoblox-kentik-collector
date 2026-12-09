@@ -99,8 +99,8 @@ class MappingConfigTests(unittest.TestCase):
     def test_mapping_enriches_only_matching_host_points_and_preserves_values(self):
         with patch("collector.runtime.time.time_ns", return_value=1767225600000000000), \
                 patch("collector.runtime.time.monotonic", return_value=1):
-            before = collect(cfg(), SECRETS, client=FixtureClient())
-            after = collect(cfg(device_mappings=BINDING), SECRETS, client=FixtureClient())
+            before = collect(cfg(native_metrics=False), SECRETS, client=FixtureClient())
+            after = collect(cfg(device_mappings=BINDING, native_metrics=False), SECRETS, client=FixtureClient())
         self.assertEqual(before[1:], after[1:])
         old_lines, new_lines = before[0].splitlines(), after[0].splitlines()
         self.assertEqual(len(old_lines), len(new_lines))
@@ -160,14 +160,18 @@ class MappingConfigTests(unittest.TestCase):
             for binding in (BINDING, {'host-a': {'device_id': '102', 'device_name': 'Renamed DNS'}}, {}):
                 client.count += 60
                 client.timestamp += 30
-                lines, health, errors = collect(cfg(device_mappings=binding), SECRETS,
-                                                client=client, work_dir=directory)
+                with patch('collector.runtime.time.time_ns', return_value=client.timestamp * 1_000_000_000):
+                    lines, health, errors = collect(cfg(device_mappings=binding), SECRETS,
+                                                    client=client, work_dir=directory)
                 self.assertFalse(errors)
                 self.assertEqual(health['rates_ok'], 1)
                 rate = next(line for line in lines.splitlines() if line.startswith('infoblox_dhcp_lps,'))
                 self.assertIn(' leases_per_second=2.0 ', rate)
                 if binding:
                     self.assertIn(',device_id=' + binding['host-a']['device_id'] + ',', rate)
+                    native = next(line for line in lines.splitlines() if line.startswith('/devices/infoblox/dhcp/ipv4,'))
+                    self.assertIn('acks-rate=2.0', native)
+                    self.assertIn(',device_id=' + binding['host-a']['device_id'] + ',', native)
                 else:
                     self.assertNotIn('device_id=', rate)
 

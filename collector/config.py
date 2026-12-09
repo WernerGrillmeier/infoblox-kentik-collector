@@ -38,6 +38,7 @@ DEFAULTS = {
     "host_status": True,
     "service_status": True,
     "device_mappings": {},
+    "native_metrics": True,
     "secrets_file": "credentials.json",
 }
 
@@ -91,7 +92,7 @@ def validate(raw):
             raise CollectorError(f"Invalid {key} patterns.")
     if not cfg["metric_include"]:
         raise CollectorError("At least one metric include pattern is required.")
-    for key in ("host_status", "service_status"):
+    for key in ("host_status", "service_status", "native_metrics"):
         if type(cfg[key]) is not bool:
             raise CollectorError(f"{key} must be true or false.")
     mappings, device_ids = cfg["device_mappings"], set()

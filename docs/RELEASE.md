@@ -1,39 +1,50 @@
 Prebuilt Linux container for AMD64 and ARM64, including Python and Telegraf.
 
-Version 0.1.6 activates the device mappings saved during setup. Every mapped
-host's source metrics, host/service status and DHCP LPS now include device_id and
-device_name as Influx tags. Existing 0.1.5 mappings are used automatically after
-upgrade. Unmapped hosts and collector-wide health retain their previous output.
+Version 0.1.7 adds reviewed Kentik native measurements for mapped Infoblox hosts:
 
-Measurement names, numerical fields, selection and rate calculations are unchanged.
-Device metadata is added after rate calculation, so mapping changes do not reset
-its source baseline. No runtime inventory calls, device creation, schema migration
-or dashboard edits are introduced.
+- CPU: `/system/cpus/summary` and `/devices/infoblox/system`.
+- Memory percentage: `/devices/infoblox/system`.
+- DNS QPS: `/devices/infoblox/dns`.
+- DHCPv4 discovers, offers, requests and ACK counters, plus fractional ACKs/second:
+  `/devices/infoblox/dhcp/ipv4`.
+- Last-known service lifecycle state as Kentik enums:
+  `/devices/infoblox/member/node/service`.
 
-New tags apply only to new samples and introduce new time-series identities.
-Historical samples are not relabeled. Verify recent samples in Metrics Explorer
-using the mapped device_id, ophid and device_name. Built-in NMS device panels
-may require compatible measurement schemas or templates; labels alone do not
-convert custom measurements into built-in SNMP metrics.
+Every native record includes the confirmed `device_id`, `device_name`, and
+`origin=infoblox-api`. Existing source measurements and dashboards remain available.
+The saved device mappings are reused; no token re-entry or setup reset is needed.
+Native integer fields use the schema's types, while ACK rates retain fractional
+precision. Ambiguous source dimensions, invalid values and stale source samples
+are omitted from native aliases and reported through collector diagnostics.
+
+DNS result counters, total DDNS updates and other metrics without a verified
+equivalent retain their existing measurements. Native paths do not change Kentik
+device onboarding: the tested ICMP-only device still had no CPU in its overview,
+although native CPU samples were visible in Metrics Explorer.
 
 To upgrade, preserve config/ and replace compose.yaml with the attached file:
 
-```text
-docker compose --profile tools pull
-docker compose up -d collector
+```bash
+cd ~/infoblox-kentik
+curl -fL -o compose.yaml.new https://github.com/WernerGrillmeier/infoblox-kentik-collector/releases/download/v0.1.7/compose.yaml && mv compose.yaml.new compose.yaml
+sudo docker compose --profile tools pull
+sudo docker compose up -d collector
+sudo docker compose exec collector python -m collector native-preview
+sudo docker compose logs --since 5m collector
 ```
 
-If mappings are not configured, stop the collector, run
-`docker compose run --rm setup`, then start it again. Device discovery requires
-admin.device:read on the Kentik token. Blank token prompts reuse saved credentials.
-Rerun setup to refresh device names or change mappings, then restart collection.
-Container restarts require two fresh samples for DHCP LPS.
+The preview performs Infoblox reads but sends nothing and does not change the
+DHCP rate baseline. Normal collection emits ACKs/second after two valid samples.
+Source timestamps and OPHID/metric filters are preserved. No device creation,
+dashboard edits or historical data rewriting occur.
 
-For a fresh installation, download the attached compose.yaml to an empty directory,
-pull the images, run setup, run `docker compose run --rm collector check`, and start
-the collector. No Git, Python installation or local build is needed.
+Native aliases default to enabled. Set `"native_metrics": false` in config.json
+and restart to disable them. Remove that option before rolling back to an older
+image, since older versions reject unknown configuration keys.
 
-Validation: 92 unit tests and real Telegraf serialization/HTTP smoke checks for
-AMD64 and ARM64, including device-name escaping and labels on derived DHCP LPS.
-Live device attribution in your Kentik tenant still needs verification after upgrade.
+Validation covers 104 unit tests and real Telegraf serialization/HTTP smoke checks
+in the AMD64 and ARM64 release pipeline. Native CPU has also been checked live;
+the other aliases require tenant verification before using them for alerts.
+See docs/NATIVE_METRICS.md for exact mappings, exclusions and diagnostics.
+
 Credentials remain in local configuration; never upload config/.

@@ -9,6 +9,7 @@ from .api import Client
 from .config import CollectorError, KENTIK_ENDPOINTS, atomic_json
 from .metrics import Point, attribute_devices, convert, inventory_points, parse_metrics, selected_hosts
 from .rates import dhcp_rates
+from .native import native_points
 
 
 def collect(cfg, secrets, *, client=None, work_dir=None, update_rates=True):
@@ -51,6 +52,11 @@ def collect(cfg, secrets, *, client=None, work_dir=None, update_rates=True):
         errors.append("No selected host metrics; check the OPHID label, selection, metric filters and Infoblox permissions.")
     if health["hosts_missing"]:
         errors.append("Some selected OPHIDs are missing from the current host inventory.")
+    aliases, native_stats = native_points(points, cfg, now_ns)
+    health.update(native_stats)
+    if health["native_rejected"]:
+        errors.append("Some native metric aliases were omitted: ambiguous series, stale timestamps or invalid values. Original metrics retained; inspect native_rejected.")
+    points.extend(aliases)
     points.append(Point("infoblox_collector", {"collector_id": cfg["collector_id"]}, health, now_ns))
     points = attribute_devices(points, cfg)
     return "\n".join(p.line() for p in points) + "\n", health, errors

@@ -3,7 +3,7 @@ FROM python:3.13-slim-bookworm
 
 LABEL org.opencontainers.image.title="Infoblox Kentik Collector" \
       org.opencontainers.image.description="Read-only Infoblox metrics bridge to Kentik NMS" \
-      org.opencontainers.image.version="0.1.6" \
+      org.opencontainers.image.version="0.1.7" \
       org.opencontainers.image.licenses="MIT"
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 COLLECTOR_CONTAINER=1

@@ -197,7 +197,7 @@ def main(argv=None):
     parser.add_argument("--config-dir", default=os.environ.get("COLLECTOR_CONFIG_DIR", "/config"))
     parser.add_argument("--work-dir", default=os.environ.get("COLLECTOR_WORK_DIR", "/tmp/collector"))
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("setup", "run", "collect", "check", "hosts", "catalog", "healthcheck", "validate"):
+    for name in ("setup", "run", "collect", "check", "native-preview", "hosts", "catalog", "healthcheck", "validate"):
         sub.add_parser(name)
     args = parser.parse_args(argv)
     try:
@@ -211,11 +211,16 @@ def main(argv=None):
             start(cfg, secrets, args.config_dir, args.work_dir)
         elif args.command == "healthcheck":
             return 0 if healthy(cfg, args.work_dir) else 1
-        elif args.command in ("collect", "check"):
+        elif args.command in ("collect", "check", "native-preview"):
             lines, health, errors = collect(cfg, secrets, work_dir=args.work_dir,
                                            update_rates=args.command == "collect")
             for error in errors:
                 print(error, file=sys.stderr)
+            if args.command == "native-preview":
+                sys.stdout.write("".join(line + "\n" for line in lines.splitlines() if line.startswith("/")))
+                print(json.dumps({k: health[k] for k in ("native_points", "native_rejected", "native_unmapped")}), file=sys.stderr)
+                print("Read-only native preview; no metrics sent and no rate baseline changed. ACK rate requires normal collection.", file=sys.stderr)
+                return 0 if health["success"] and health["native_points"] and not health["native_rejected"] else 1
             if args.command == "collect":
                 record_health(args.work_dir, health)
                 sys.stdout.write(lines)

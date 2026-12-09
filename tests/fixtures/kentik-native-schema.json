@@ -1,0 +1,339 @@
+{
+  "provenance": {
+    "infoblox": "Kentik EU public read-only metrics_schema API export, 2026-12-08",
+    "cpu": "Live schema validation and ingestion probe, 2026-12-09; required device_id plus optional origin"
+  },
+  "measurements": {
+    "/devices/infoblox/system": {
+      "metrics": {
+        "cpu-usage": {
+          "type": "FIELD_TYPE_INT",
+          "description": "Current average CPU usage, from IB-PLATFORMONE-MIB::ibSystemMonitorCpuUsage.",
+          "unit": "percent",
+          "values": {}
+        },
+        "memory-usage": {
+          "type": "FIELD_TYPE_INT",
+          "description": "Current memory usage, from IB-PLATFORMONE-MIB::ibSystemMonitorMemUsage.",
+          "unit": "percent",
+          "values": {}
+        }
+      },
+      "dimensions": {
+        "os-version": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_country": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "os-name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "location": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_ip": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device-model": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device-serial": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "origin": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "site-id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": true
+        },
+        "vendor": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        }
+      }
+    },
+    "/devices/infoblox/dns": {
+      "metrics": {
+        "query-rate": {
+          "type": "FIELD_TYPE_INT",
+          "description": "DNS queries per second.",
+          "values": {}
+        }
+      },
+      "dimensions": {
+        "device_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device-serial": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "dns-server-version": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "location": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device-model": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "vendor": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_ip": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "site-id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "dns-server": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "os-version": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_country": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "origin": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "os-name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": true
+        }
+      }
+    },
+    "/devices/infoblox/dhcp/ipv4": {
+      "metrics": {
+        "acks-counter": {
+          "type": "FIELD_TYPE_INT",
+          "description": "The number of acks sent (counter).",
+          "values": {}
+        },
+        "offers-counter": {
+          "type": "FIELD_TYPE_INT",
+          "description": "The number of offers sent (counter).",
+          "values": {}
+        },
+        "discovers-counter": {
+          "type": "FIELD_TYPE_INT",
+          "description": "The number of discovery messages received (counter).",
+          "values": {}
+        },
+        "requests-counter": {
+          "type": "FIELD_TYPE_INT",
+          "description": "The number of requests received (counter).",
+          "values": {}
+        },
+        "acks-rate": {
+          "type": "FIELD_TYPE_FLOAT",
+          "description": "The number of acks sent (rate).",
+          "values": {}
+        }
+      },
+      "dimensions": {
+        "os-version": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": true
+        },
+        "i_device_site_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_country": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "origin": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device-model": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "vendor": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "dhcp-server-version": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "location": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_ip": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "dhcp-server": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device-serial": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "os-name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "site-id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        }
+      }
+    },
+    "/devices/infoblox/member/node/service": {
+      "metrics": {
+        "status": {
+          "type": "FIELD_TYPE_INT",
+          "description": "Service status",
+          "values": {
+            "3": "failed",
+            "4": "inactive",
+            "5": "unknown",
+            "1": "working",
+            "2": "warning"
+          }
+        }
+      },
+      "dimensions": {
+        "description": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "vendor": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "os-name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_country": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "i_device_site_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": true
+        },
+        "device-serial": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_ip": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "origin": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": true
+        },
+        "device-model": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "location": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "site-id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "device_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "os-version": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        }
+      }
+    },
+    "/system/cpus/summary": {
+      "metrics": {
+        "utilization": {
+          "type": "FIELD_TYPE_INT",
+          "unit": "percent"
+        }
+      },
+      "dimensions": {
+        "device_id": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": true
+        },
+        "device_name": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        },
+        "origin": {
+          "type": "FIELD_TYPE_STRING",
+          "isPrimaryKey": false
+        }
+      }
+    }
+  }
+}
