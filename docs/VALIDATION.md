@@ -1,5 +1,21 @@
 # Initial validation record
 
+## Native metric aliases (development)
+
+Date: 2026-12-09. Not yet included in a published image.
+
+- 104 offline unit tests passed on Python 3.13, covering schema types, service
+  enums, OPHID/source filtering, ambiguous dimensions, memory pairing, timestamp
+  freshness, counter precision, compatibility mode and read-only previews.
+- Expanded real-Telegraf CI coverage to include native INT CPU/memory/QPS,
+  integer DHCP counters, fractional ACK rates and service states alongside the
+  original output. Both AMD64 and ARM64 container jobs exercise that smoke test.
+- Contracts use the 2026-12-08 Kentik schema export and 2026-12-09 live CPU probe.
+  The probe verified native CPU ingestion and Metrics Explorer visibility;
+  the ICMP-only device overview remained blank.
+- Other native aliases still require live tenant verification. See
+  [native mappings and limitations](NATIVE_METRICS.md).
+
 ## Version 0.1.3 timestamp correction
 
 All 60 local unit tests pass. The reported scientific timestamp

@@ -12,5 +12,6 @@
   "host_status": true,
   "service_status": true,
   "device_mappings": {},
+  "native_metrics": true,
   "secrets_file": "credentials.json"
 }

@@ -12,6 +12,11 @@ fixtures are tested. Live access to your tenant, the metric names it exposes, an
 visibility in Kentik must be checked during installation. This is an independent
 community project, not an official Infoblox or Kentik integration.
 
+**Development change (not in the published 0.1.6 image):** mapped devices also
+receive reviewed native CPU, memory, DNS QPS, DHCPv4 counter/rate and service-state
+measurements. Existing measurements and dashboards remain available. See the
+[native mapping table, limitations and read-only preview](docs/NATIVE_METRICS.md).
+
 ## Data collected
 
 | Source | Collection |
