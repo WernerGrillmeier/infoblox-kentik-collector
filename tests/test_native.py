@@ -34,6 +34,35 @@ def fields(points, measurement):
 
 
 class NativeTests(unittest.TestCase):
+    def test_reported_cpu_metadata_shape_survives_parser_and_native_conversion(self):
+        # Synthetic identities, with values/ages from the reported regression.
+        for value, age in [(6.31, 22.4), (10.62, 27.4), (7.99, 57.4),
+                           (8.74, 39.4), (2.45, 90.4), (12.07, 45.4)]:
+            timestamp = NOW - int(age * 1_000_000_000)
+            raw = (f'onprem_host_cpu_percentage_combined{{ophid="host-a",host="fixture",'
+                   f'host_id="fixture-id",pool_id="fixture-pool"}} {value}\n# EOF\n')
+            original, _ = convert(parse_metrics(raw, "application/openmetrics-text", 100), config(), timestamp)
+            lines_before = [p.line() for p in original]
+            result, stats = native_points(original, config(), NOW)
+            self.assertEqual(stats["native_rejected"], 0)
+            self.assertEqual(len(result), 2)
+            cpu = next(p for p in result if p.measurement == CPU)
+            self.assertEqual(cpu.fields["utilization"], int(value + 0.5))
+            self.assertEqual(cpu.tags, {**BINDING["host-a"], "origin": "infoblox-api"})
+            self.assertEqual(cpu.timestamp_ns, timestamp)
+            self.assertEqual([p.line() for p in original], lines_before)
+
+    def test_host_metadata_does_not_merge_distinct_series_or_memory_pairs(self):
+        first = source("onprem_named_qps", 10, ib_host_id="h1", ib_pool_id="p1")
+        for tags in [dict(ib_host_id="h2", ib_pool_id="p1"),
+                     dict(ib_host_id="h1", ib_pool_id="p2")]:
+            result, stats = native_points([first, source("onprem_named_qps", 20, **tags)], config(), NOW)
+            self.assertEqual(result, [])
+            self.assertEqual(stats["native_rejected"], 1)
+            used = source("onprem_host_memory_usage_used", 256, ib_host_id="h1", ib_pool_id="p1")
+            total = source("onprem_host_memory_usage_total", 1024, **tags)
+            self.assertEqual(native_points([used, total], config(), NOW)[0], [])
+
     def test_cpu_percent_rounding_native_identity_and_original_unchanged(self):
         original = source("onprem_host_cpu_percentage_combined", 6.66)
         before = original.line()

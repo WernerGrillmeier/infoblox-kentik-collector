@@ -3,6 +3,11 @@
 Version 0.1.7 adds native aliases alongside the existing measurements. No dashboard migration, historical
 rewrite, Kentik device creation, or change of device collection method is performed.
 
+Version 0.1.8 corrects a source-label compatibility issue: native host metrics
+accept Infoblox's `host_id` and `pool_id` metadata. Version 0.1.7 rejected these
+labels even for a single valid host-level CPU sample. Multiple source series
+remain rejected, and memory used/total pairs must still match all source labels.
+
 ## Reviewed contracts
 
 The Infoblox paths, fields, types and primary keys were checked against an export
@@ -57,7 +62,7 @@ reported service type. Multiple services of the same type remain separate.
   or changing a device mapping does not reset DHCP rate baselines.
 - Require one source series per OPHID and field per poll. Never sum different
   cores, interfaces, subnets, views, or other source series into a device total.
-  Only source identity labels `host`, `ophid`, and the configured OPHID label are
+  Only source identity labels `host`, `host_id`, `pool_id`, `ophid`, and the configured OPHID label are
   accepted for native host metrics. Additional labels require a mapping review;
   the original series remains available regardless.
 - Preserve source timestamps. Omit aliases older than the greater of five
