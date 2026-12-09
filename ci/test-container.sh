@@ -16,6 +16,11 @@ docker run --rm --platform "linux/$ARCH" --read-only --cap-drop ALL \
   --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m,mode=1777 \
   -v "$CI_PROJECT_DIR:/src:ro" -e PYTHONPATH=/app \
   --entrypoint python "$image" /src/tests/telegraf_smoke.py
+
+# The opt-in experiment runs from stdin in an already-installed collector.
+docker run --rm -i --platform "linux/$ARCH" --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --entrypoint python "$image" - --help \
+  < tools/native_cpu_probe.py
 docker volume create "$volume" >/dev/null
 docker run --rm --platform "linux/$ARCH" --user 0:0 -v "$volume:/config" \
   --entrypoint python "$image" -c \
