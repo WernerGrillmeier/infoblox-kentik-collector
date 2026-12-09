@@ -8,6 +8,12 @@ accept Infoblox's `host_id` and `pool_id` metadata. Version 0.1.7 rejected these
 labels even for a single valid host-level CPU sample. Multiple source series
 remain rejected, and memory used/total pairs must still match all source labels.
 
+Version 0.1.9 also accepts `service_id` metadata on the reviewed DNS/DHCP
+sources and ACK-derived rates. Multiple protocol series per OPHID still cause
+the corresponding native alias to be omitted. This does not allow service-scoped
+CPU or memory observations to become device totals. Source labels remain intact
+on the original measurements and in the DHCP rate baseline.
+
 ## Reviewed contracts
 
 The Infoblox paths, fields, types and primary keys were checked against an export
@@ -63,7 +69,8 @@ reported service type. Multiple services of the same type remain separate.
 - Require one source series per OPHID and field per poll. Never sum different
   cores, interfaces, subnets, views, or other source series into a device total.
   Only source identity labels `host`, `host_id`, `pool_id`, `ophid`, and the configured OPHID label are
-  accepted for native host metrics. Additional labels require a mapping review;
+  accepted for native host metrics. DNS/DHCP and ACK-derived rates additionally
+  accept `service_id`. Additional labels require a mapping review;
   the original series remains available regardless.
 - Preserve source timestamps. Omit aliases older than the greater of five
   minutes or three polling intervals, or dated in the future. If the source has
